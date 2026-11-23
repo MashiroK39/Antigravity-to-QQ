@@ -16,6 +16,8 @@ import { recentConversationsExpression, type NativeConversation } from './deskto
 import {ensurePersonaRule,type PersonaSelection,type PersonaRuleMetadata} from './persona-rules.js';
 import {personaCatalogExpression,selectPersonaRuleExpression} from './desktop-persona-dom.js';
 import type { GroupGuard } from './group-guard.js';
+import { recoveryExpression, recoveryActionExpression, type RecoveryState } from './admin-dom.js';
+import { WindowsAdminWindow, type AdminWindowControl } from './admin-window.js';
 export type { GenerationOptions } from './desktop-model-dom.js';
 
 type Target = { endpoint: string; id: string; title: string; url: string; webSocketDebuggerUrl: string; type?: string };
@@ -108,11 +110,11 @@ class CdpSession {
     this.pending.clear();
   }
   async start() { await this.opened; await this.call('Runtime.enable'); }
-  async call(method: string, params: Record<string, unknown> = {}): Promise<any> {
+  async call(method: string, params: Record<string, unknown> = {},timeoutMs=8000): Promise<any> {
     if (this.closed || this.socket.readyState !== WebSocket.OPEN) throw new Error('CDP 连接不可用。');
     const id = ++this.sequence;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`CDP 请求超时：${method}`)); }, 8000);
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`CDP 请求超时：${method}`)); }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       this.socket.send(JSON.stringify({ id, method, params }), error => {
         if (error) { clearTimeout(timer); this.pending.delete(id); reject(error); }
@@ -166,10 +168,12 @@ export class DesktopBridge {
   private unsubmittedUploads = new Set<string>();
   private personaRulesDirectory?:string;
   private groupGuard?:Pick<GroupGuard,'assertReady'>;
-  constructor({ pollMs = 1000, timeoutMs = 10 * 60_000,personaRulesDirectory,groupGuard }: { pollMs?: number; timeoutMs?: number;personaRulesDirectory?:string;groupGuard?:Pick<GroupGuard,'assertReady'> } = {}) {
+  private adminWindow:AdminWindowControl;
+  constructor({ pollMs = 1000, timeoutMs = 10 * 60_000,personaRulesDirectory,groupGuard,adminWindow }: { pollMs?: number; timeoutMs?: number;personaRulesDirectory?:string;groupGuard?:Pick<GroupGuard,'assertReady'>;adminWindow?:AdminWindowControl } = {}) {
     this.pollMs = Math.max(20, pollMs); this.timeoutMs = timeoutMs;
     this.personaRulesDirectory=personaRulesDirectory;
     this.groupGuard=groupGuard;
+    this.adminWindow=adminWindow??new WindowsAdminWindow();
   }
   private async targets(endpoint: string, signal?: AbortSignal): Promise<Target[]> {
     signal?.throwIfAborted();
@@ -308,6 +312,97 @@ export class DesktopBridge {
     const connection = await this.connect(locator);
     try { return this.snapshotFrom(connection.target, connection.dom); }
     finally { this.release(connection.session); }
+  }
+  async recoveryState(locator:Locator):Promise<RecoveryState>{
+    const connection=await this.connect(locator,true);
+    try{return {...await connection.session.evaluate<Omit<RecoveryState,'targetId'|'targetTitle'>>(recoveryExpression(),connection.contextId,true),targetId:connection.target.id,targetTitle:connection.target.title};}
+    finally{this.release(connection.session);}
+  }
+  /** Read-only diagnostics also accept a loading/error view; never navigate or select it. */
+  async resolveAdminWindow(endpoints:string[],preferred?:Locator):Promise<Locator>{
+    const configured=new Set(endpoints.map(value=>localEndpoint(value).origin));
+    if(preferred&&!configured.has(localEndpoint(preferred.endpoint).origin))throw Error('运维目标不在当前调试地址配置中。');
+    const listed=await Promise.allSettled([...configured].map(endpoint=>this.targets(endpoint)));
+    const candidates=listed.flatMap(value=>value.status==='fulfilled'?value.value:[]).filter(target=>target.type==='page'&&target.url.startsWith('https://127.0.0.1'));
+    const verify=async(target:Target)=>{
+      const session=new CdpSession(target.webSocketDebuggerUrl);this.sessions.add(session);
+      try{await session.start();return await session.evaluate<boolean>("document.body.classList.contains('theme-standalone')&&!!document.querySelector('.agy-shell')");}
+      catch{return false;}finally{this.release(session);}
+    };
+    const exact=preferred&&candidates.find(target=>target.id===preferred.targetId&&target.endpoint===localEndpoint(preferred.endpoint).origin);
+    if(exact&&await verify(exact))return {endpoint:exact.endpoint,targetId:exact.id};
+    const verified=await Promise.all(candidates.map(async target=>await verify(target)?target:undefined));
+    const matches=verified.filter((target):target is Target=>!!target);
+    if(matches.length!==1)throw Error(matches.length?'存在多个 Antigravity 窗口，无法唯一确定运维目标。':'Antigravity 页面不可达，请检查调试服务。');
+    return {endpoint:matches[0].endpoint,targetId:matches[0].id};
+  }
+  /** Independent screenshot connection: works even when the ordinary task owns the window. */
+  async captureAdminPage(locator:Locator):Promise<{png:Buffer;title:string;restored:boolean;restoreWarning?:string}>{
+    const target=(await this.targets(locator.endpoint)).find(target=>target.id===locator.targetId);
+    if(!target||!target.url.startsWith('https://127.0.0.1'))throw Error('不能确认 Antigravity 页面，未截图。');
+    let frameRequested=false;
+    const attempt=async(timeout:number)=>{
+      const session=new CdpSession(target.webSocketDebuggerUrl);this.sessions.add(session);
+      try{
+        await session.start();
+        if(!await session.evaluate<boolean>("document.body.classList.contains('theme-standalone')&&!!document.querySelector('.agy-shell')"))throw Error('截图目标不是 Antigravity App。');
+        const metrics=await session.call('Page.getLayoutMetrics'),viewport=metrics.cssVisualViewport??metrics.visualViewport;
+        if(!viewport||!Number.isFinite(viewport.clientWidth)||!Number.isFinite(viewport.clientHeight)||viewport.clientWidth<=0||viewport.clientHeight<=0)throw Error('页面尺寸不可用。');
+        frameRequested=true;
+        const result=await session.call('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false,clip:{x:viewport.pageX??0,y:viewport.pageY??0,width:viewport.clientWidth,height:viewport.clientHeight,scale:Math.min(1,1600/viewport.clientWidth,1200/viewport.clientHeight)}},timeout);
+        if(typeof result.data!=='string'||result.data.length>8*1024*1024)throw Error('截图过大或无效。');
+        const png=Buffer.from(result.data,'base64');
+        if(png.length<24||!png.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||!png.readUInt32BE(16)||!png.readUInt32BE(20))throw Error('截图没有返回有效 PNG。');
+        return png;
+      }finally{this.release(session);}
+    };
+    try{return {png:await attempt(2500),title:target.title,restored:false};}
+    catch(error){
+      if(!frameRequested)throw error;
+      const windowTarget={title:target.title,port:Number(new URL(locator.endpoint).port)};
+      let receipt;try{receipt=await this.adminWindow.inspect(windowTarget);}catch{throw Error('直接截图失败，无法安全确认最小化窗口。请用 /admin status 查看文字状态。');}
+      if(!receipt.minimized)throw Error('截图失败，窗口并未最小化；请用 /admin status 查看文字状态。');
+      let png:Buffer|undefined,restoreWarning:string|undefined;
+      try{await this.adminWindow.restore(windowTarget,receipt);await delay(300);png=await attempt(5000);}
+      finally{
+        try{if(!await this.adminWindow.reminimize(windowTarget,receipt))restoreWarning='窗口已被前台使用，保留展开状态。';}
+        catch{restoreWarning='截图后未能还原最小化状态，请核对窗口。';}
+      }
+      return {png:png!,title:target.title,restored:true,...(restoreWarning?{restoreWarning}:{})};
+    }
+  }
+  async clearAdminComposer(locator:Locator,expected:RecoveryState,finalCheck:()=>void):Promise<void>{
+    if(!expected.nativeIdle||expected.busy||expected.waiting||expected.untrackedAttachments||expected.attachments.some(item=>!item.ready))throw Error('无法确认原生任务空闲或上传完成，未清理。');
+    const lock=`${locator.endpoint}/${locator.targetId}`;
+    if(this.active.has(lock))throw Error('桌面窗口仍有桥接操作，未清理。');
+    this.active.add(lock);let connection:Awaited<ReturnType<DesktopBridge['connect']>>|undefined;
+    try{
+      connection=await this.connect(locator,true);const {session,contextId,target}=connection;
+      const read=async()=>({...await session.evaluate<Omit<RecoveryState,'targetId'|'targetTitle'>>(recoveryExpression(),contextId,true),targetId:target.id,targetTitle:target.title});
+      finalCheck();
+      if(expected.draft||expected.rules.length){
+        if(!await session.evaluate<boolean>(recoveryActionExpression(expected,'focus'),contextId))throw Error('无法确认输入框焦点，未清理。');
+        await session.call('Input.dispatchKeyEvent',{type:'keyDown',key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});
+        await session.call('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});
+        if(!(await read()).nativeIdle)throw Error('原生任务不再空闲，未删除草稿。');
+        finalCheck();await session.evaluate(recoveryActionExpression(expected,'focus'),contextId);
+        await session.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Backspace',code:'Backspace',windowsVirtualKeyCode:8});
+        await session.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Backspace',code:'Backspace',windowsVirtualKeyCode:8});
+      }
+      let state=await read();
+      if(state.draft||state.rules.length)throw Error('草稿或规则标签未能清空，请重新查看现场。');
+      for(let index=0;index<expected.attachments.length;index++){
+        if(!state.nativeIdle||state.conversationKey!==expected.conversationKey||JSON.stringify(state.attachments)!==JSON.stringify(expected.attachments.slice(index)))throw Error('附件现场已变化，停止清理。');
+        finalCheck();await session.evaluate(recoveryActionExpression(state,'remove-first'),contextId);
+        await delay(100);state=await read();
+      }
+      for(let index=0;index<4;index++){
+        state=await read();finalCheck();
+        if(!state.nativeIdle||state.conversationKey!==expected.conversationKey||state.busy||state.waiting||state.draft||state.rules.length||state.attachments.length||state.untrackedAttachments)throw Error('清理后现场未能保持空闲，仍需核对。');
+        await delay(250);
+      }
+      this.unsubmittedUploads.delete(lock);
+    }finally{if(connection)this.release(connection.session);this.active.delete(lock);}
   }
   private async waitModelMenu(session: CdpSession, contextId: number | undefined, key: string): Promise<ModelMenuState> {
     const deadline = Date.now() + 2500;

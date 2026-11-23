@@ -84,6 +84,8 @@ export class Store {
         result TEXT, error TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
       );
       CREATE TABLE IF NOT EXISTS inbound (key TEXT PRIMARY KEY, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS admin_audit (id TEXT PRIMARY KEY, action TEXT NOT NULL, task_id TEXT, actor_id TEXT NOT NULL, self_id TEXT NOT NULL, status TEXT NOT NULL, before_json TEXT, after_json TEXT, error TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS task_desktop_bindings (task_id TEXT PRIMARY KEY, binding TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS group_guard_tickets (ticket TEXT PRIMARY KEY, task_id TEXT NOT NULL UNIQUE REFERENCES tasks(id));
       CREATE TABLE IF NOT EXISTS group_guard_conversations (conversation_id TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS group_guard_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL, tool_name TEXT NOT NULL, decision TEXT NOT NULL, created_at INTEGER NOT NULL);
@@ -806,6 +808,45 @@ export class Store {
     if(task?.source!=='qq'||task.route.kind!=='group')throw Error('仅群聊任务可创建工具保护标识。');
     this.db.prepare('INSERT OR IGNORE INTO group_guard_tickets VALUES (?,?)').run(randomBytes(32).toString('hex'),taskId);
     return String(this.db.prepare('SELECT ticket FROM group_guard_tickets WHERE task_id=?').get(taskId)!.ticket);
+  }
+  adminTask(prefix:string):Task {
+    if(!/^(?:[a-f0-9]{8,32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(prefix))throw Error('任务编号需要完整 UUID 或至少 8 位的唯一前缀。');
+    const rows=this.db.prepare('SELECT * FROM tasks WHERE id LIKE ? LIMIT 2').all(prefix+'%');
+    if(rows.length!==1)throw Error(rows.length?'任务编号不唯一，请使用完整 UUID。':'任务不存在。');
+    return this.parse(rows[0])!;
+  }
+  adminRevision(id:string):string {
+    return JSON.stringify({task:this.get(id),binding:this.taskDesktopBinding(id),deliveries:this.db.prepare('SELECT * FROM deliveries WHERE task_id=? ORDER BY part').all(id),questions:this.db.prepare('SELECT * FROM questions WHERE task_id=? ORDER BY id').all(id),approvals:this.db.prepare('SELECT * FROM approvals WHERE task_id=? ORDER BY id').all(id)});
+  }
+  setTaskDesktopBinding(id:string,binding:DesktopBinding):void {
+    if(!this.get(id)||!binding.conversationKey.startsWith('id:'))throw Error('本轮会话绑定无效。');
+    this.db.prepare('INSERT INTO task_desktop_bindings VALUES (?,?) ON CONFLICT(task_id) DO UPDATE SET binding=excluded.binding').run(id,JSON.stringify(binding));
+  }
+  taskDesktopBinding(id:string):DesktopBinding|undefined {
+    const row=this.db.prepare('SELECT binding FROM task_desktop_bindings WHERE task_id=?').get(id);return row?JSON.parse(String(row.binding)):undefined;
+  }
+  beginAdminAudit(action:string,actor:string,selfId:string,taskId:string|undefined,before:unknown):string {
+    const id=randomUUID(),now=Date.now();
+    this.db.prepare('INSERT INTO admin_audit(id,action,actor_id,self_id,task_id,status,before_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)').run(id,action,actor,selfId,taskId??null,'pending',JSON.stringify(before),now,now);
+    return id;
+  }
+  finishAdminAudit(id:string,status:'completed'|'failed'|'uncertain',after:unknown,error?:string):void {
+    this.db.prepare('UPDATE admin_audit SET status=?,after_json=?,error=?,updated_at=? WHERE id=? AND status=\'pending\'').run(status,JSON.stringify(after),error??null,Date.now(),id);
+  }
+  resolveAdminTask(id:string,revision:string,auditId:string):void {
+    this.transaction(()=>{
+      const task=this.get(id);
+      if(!task||!['uncertain','waiting'].includes(task.status)||this.adminRevision(id)!==revision)throw Error('任务状态已变化，未标记已处理。');
+      if(this.db.prepare("SELECT 1 FROM deliveries WHERE task_id=? AND status='sending'").get(id))throw Error('QQ 消息仍在发送，不能恢复队列。');
+      if(!this.db.prepare("SELECT 1 FROM admin_audit WHERE id=? AND task_id=? AND action='resolve' AND status='pending'").get(auditId,id))throw Error('缺少恢复审计记录。');
+      this.db.prepare("UPDATE tasks SET status='cancelled',error='运维控制者已人工核对；旧请求和回复不再补发',updated_at=? WHERE id=?").run(Date.now(),id);
+      this.db.prepare('UPDATE reply_watches SET closed=1 WHERE task_id=?').run(id);
+      this.db.prepare('UPDATE question_runs SET closed=1 WHERE task_id=?').run(id);
+      this.db.prepare("UPDATE questions SET status='closed' WHERE task_id=?").run(id);
+      this.db.prepare("UPDATE approvals SET status='closed',updated_at=? WHERE task_id=?").run(Date.now(),id);
+      this.db.prepare("UPDATE deliveries SET status='skipped',error='控制者已核对并放弃补发；原发送结果不明' WHERE task_id=? AND status='uncertain'").run(id);
+      this.finishAdminAudit(auditId,'completed',{taskStatus:'cancelled',resend:false});
+    });
   }
   guardGroupConversation(binding:DesktopBinding):void {
     const match=/^id:([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.exec(binding.conversationKey);

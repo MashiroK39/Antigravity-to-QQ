@@ -19,6 +19,7 @@ import { TypingIndicator } from './typing-indicator.js';
 import { attachNumber } from './desktop-recents.js';
 import { ReceiptNotices } from './receipt-notices.js';
 import { GROUP_CHAT_ONLY } from './group-guard-policy.js';
+import { AdminRelay } from './admin-relay.js';
 type TaskMedia = Pick<MediaStore,'cacheIncoming'|'createOutputDirectory'|'collectOutputs'> & Partial<Pick<MediaStore,'readStoredImage'>>;
 
 export function splitText(text: string, max = 1400): string[] {
@@ -50,6 +51,8 @@ function conversationTitle(binding: DesktopBinding, title = binding.conversation
 }
 export class Coordinator {
   private questions:QuestionRelay;
+  private admin:AdminRelay;
+  private adminMaintenance=false;
   private typing:TypingIndicator;
   private receipts:ReceiptNotices;
   private active?: { task: Task; binding?: DesktopBinding; desktopStarted: boolean; abort: AbortController; cancelRequested?: boolean; cancelling?: Promise<void>; bindingReady: Promise<void>; ready:()=>void; settled:Promise<void>; finish:()=>void };
@@ -77,11 +80,24 @@ export class Coordinator {
       recallError:error=>console.warn('[bridge] 排队提示未撤回：',errorText(error)),
     });
     this.questions=new QuestionRelay(config,store,desktop,{
-      available:()=>config.enabled&&!this.qqLoginMaintenance&&!this.stopping,
+      available:()=>config.enabled&&!this.qqLoginMaintenance&&!this.stopping&&!this.adminMaintenance,
       authorized:route=>this.authorized(route),now:options.now,
       send:async(route,text)=>{for(const part of splitText(text))await qq.send(route,part);},
       finish:(run,snapshot)=>this.finishQuestionRun(run,snapshot),error:error=>this.recordError(error),
       activity:(task,active)=>active?this.typing.begin(task.id,task.route):this.typing.end(task.id),
+    });
+    this.admin=new AdminRelay(config,store,desktop,{
+      available:()=>!this.qqLoginMaintenance&&!this.stopping,
+      status:()=>this.getStatus(),now:options.now,
+      assertIdle:()=>{
+        if(this.active||this.delivering.size||this.questions.busy||this.replyPoll||qq.getStatus?.().pendingRequests)throw Error('仍有运行、发送或交互操作，未修改现场；请稍后重试。');
+      },
+      lease:async work=>{
+        if(this.adminMaintenance)throw Error('运维恢复正在进行，请稍后重试。');
+        this.adminMaintenance=true;
+        try{return await work();}finally{this.adminMaintenance=false;void this.pump();}
+      },
+      send:async(route,text,png)=>{if(png)return qq.sendFormulaMessage(route,[{text},{png,source:'Antigravity screenshot'}]);for(const part of splitText(text))await qq.send(route,part);},
     });
     qq.on('message', (message: IncomingMessage) => { void this.receive(message).catch(e => this.recordError(e)); });
     qq.on('unsupported', (message: IncomingMessage & {reason:string}) => {
@@ -94,7 +110,7 @@ export class Coordinator {
     return route.kind === 'private' ? this.config.allowedUserIds.includes(route.userId)
       : !!route.groupId && this.config.allowedGroupIds.includes(route.groupId);
   }
-  getStatus() { return { activeTaskId: this.active?.task.id, blockers: this.store.blockers().map(t=>t.id), lastError: this.lastError }; }
+  getStatus() { return { activeTaskId: this.active?.task.id, blockers: this.store.blockers().map(t=>t.id), lastError: this.lastError,adminMaintenance:this.adminMaintenance }; }
   setQqLoginMaintenance(active: boolean): void { this.qqLoginMaintenance = active;this.typing.sync(); }
   syncTyping():void {
     this.typing.sync();
@@ -110,6 +126,7 @@ export class Coordinator {
     void this.flushReplies();
   }
   async flushReplies():Promise<void> {
+    if(this.adminMaintenance)return;
     if(this.replyPoll)return this.replyPoll;
     this.replyPoll=this.pollReplies().catch(error=>this.recordError(error)).finally(()=>{this.replyPoll=undefined});
     return this.replyPoll;
@@ -230,6 +247,8 @@ export class Coordinator {
   }
   async receive(message: IncomingMessage): Promise<void> {
     if (this.qqLoginMaintenance || !this.authorized(message)) return;
+    const admin=this.admin.handle(message);if(admin&&await admin)return;
+    if(this.adminMaintenance&&/^\/stop(?:\s|$)/i.test(message.text.trim())){await this.notice(message,'运维恢复正在进行，请稍后停止任务。');return;}
     if(message.files?.length&&message.kind!=='private')return;
     const hasAttachments=!!(message.images?.length||message.files?.length);
     const command = message.text.trim() || (message.files?.length?'请查看并分析这些文件。':message.images?.length ? '请查看并回复这些图片。' : '');
@@ -331,7 +350,7 @@ export class Coordinator {
       if(message.kind==='group'){
         await this.notice(message,GROUP_CHAT_ONLY+'\n支持文字、分享卡片、引用和附图；@ 机器人时回复，未 @ 按群策略回复。\n/question 查看提问；/answer 2 选择，/answer text 内容 自定义。仅原任务发起人可作答，群内指令须 @ 机器人。\n/status 查看状态；控制者可用 /stop 停止本群任务。/appr、/approval、/deny、/schedule、/compact 仅支持私聊。');return;
       }
-      await this.notice(message, '支持文字、分享卡片和图片消息（每条最多 4 张）；私聊还支持日志、代码、表格、PDF 和 ZIP 等文件，单个 20 MiB、每轮最多 4 个。本轮生成的图片和文件也会回传。私聊和各群使用独立会话。\n私聊命令：/recent 查看最近 10 个桌面对话；/attach <列表编号> 接管电脑端已有对话并加入 /show（两种列表编号独立）；/new_session 新建普通对话，/new_session 周末计划 创建名为「周末计划」的对话；/project 列出项目；/project <编号> 在项目中新建对话；/show 查看对话和标题；/switch <编号> 或 /sw <编号> 切换；/model 查看和选择当前对话的模型、思考等级；/rename <编号> <新名称> 重命名。\n/compact 压缩当前对话上下文；/schedule <说明> 创建 Antigravity 定时任务，例如 /schedule 每天早上9点提醒我喝水。\n模型提问会同步到 QQ。/question 重新查看；/answer 2 选择；/answer 1,3 多选；/answer text 内容 自定义；/answer skip 跳过。可带提问编号，如 /answer Q7 2，多题按 Q7.1、Q7.2 分别回答。群内仅任务发起人可作答，并须 @ 机器人。\n权限审批（命令、文件读写、网页、浏览器、下载、MCP）：/approval 查看；/appr A12 once 仅本次允许；/appr A12 conversation 当前对话允许；/appr A12 global 全局允许；/deny A12 [替代说明] 拒绝。审批仅限控制者白名单用户私聊使用，群聊不支持审批，授权范围以审批卡显示为准。\n群聊普通消息被艾特时回复，未艾特按管理页概率和间隔回复。/status 查看本会话状态；控制者可用 /stop 停止本会话任务；群内命令也需要艾特我。\n以 / 开头的消息只用于命令，请单独发送纯文字。'); return;
+      await this.notice(message, '支持文字、分享卡片和图片消息（每条最多 4 张）；私聊还支持日志、代码、表格、PDF 和 ZIP 等文件，单个 20 MiB、每轮最多 4 个。本轮生成的图片和文件也会回传。私聊和各群使用独立会话。\n私聊命令：/recent 查看最近 10 个桌面对话；/attach <列表编号> 接管电脑端已有对话并加入 /show（两种列表编号独立）；/new_session 新建普通对话，/new_session 周末计划 创建名为「周末计划」的对话；/project 列出项目；/project <编号> 在项目中新建对话；/show 查看对话和标题；/switch <编号> 或 /sw <编号> 切换；/model 查看和选择当前对话的模型、思考等级；/rename <编号> <新名称> 重命名。\n/compact 压缩当前对话上下文；/schedule <说明> 创建 Antigravity 定时任务，例如 /schedule 每天早上9点提醒我喝水。\n模型提问会同步到 QQ。/question 重新查看；/answer 2 选择；/answer 1,3 多选；/answer text 内容 自定义；/answer skip 跳过。可带提问编号，如 /answer Q7 2，多题按 Q7.1、Q7.2 分别回答。群内仅任务发起人可作答，并须 @ 机器人。\n权限审批（命令、文件读写、网页、浏览器、下载、MCP）：/approval 查看；/appr A12 once 仅本次允许；/appr A12 conversation 当前对话允许；/appr A12 global 全局允许；/deny A12 [替代说明] 拒绝。审批仅限控制者白名单用户私聊使用，群聊不支持审批，授权范围以审批卡显示为准。\n群聊普通消息被艾特时回复，未艾特按管理页概率和间隔回复。/status 查看本会话状态；控制者可用 /stop 停止本会话任务；群内命令也需要艾特我。\n以 / 开头的消息只用于命令，请单独发送纯文字。\n运维控制者可在私聊发送 /admin 查看状态、截图与恢复指令。'); return;
     }
     // Only the validated queue commands may fall through to task creation.
     if (command.startsWith('/') && !recent && !attach && !modelArgs && !newSession && number === undefined && !rename && !native && !projectChoice) {
@@ -382,7 +401,7 @@ export class Coordinator {
     clearTimeout(this.mergeTimer);
     this.pumping = true;
     try {
-      while (!this.stopping && this.config.enabled && !this.store.blockers().length) {
+      while (!this.stopping && this.config.enabled && !this.adminMaintenance && !this.store.blockers().length) {
         const now = Date.now();
         const task = this.store.next(now);
         if (!task) {
@@ -485,7 +504,6 @@ export class Coordinator {
             recoverMissingConversation: task.source === 'qq' && !newSession && !native,
             ...(attachments.length?{images:attachments}:{}),
             onBinding: (binding: DesktopBinding, transition?: {reason:'missing';previousConversationKey:string}) => {
-              if(groupChatOnly)this.store.guardGroupConversation(binding);
               if (transition) {
                 if (transition.reason !== 'missing' || task.source !== 'qq' || newSession || !session?.binding || transition.previousConversationKey !== session.binding.conversationKey)
                   throw new Error('会话恢复信息与当前 QQ 绑定不一致，未更改原绑定');
@@ -496,6 +514,8 @@ export class Coordinator {
                 this.store.replaceSessionBinding(task.route,binding,session?.binding);
               }
               else if (task.source === 'qq') this.store.bindSession(task.route,binding);
+              this.store.setTaskDesktopBinding(task.id,binding);
+              if(groupChatOnly)this.store.guardGroupConversation(binding);
               active.binding={...binding}; active.ready();
             },
             onState: (state: string) => {
@@ -713,6 +733,7 @@ export class Coordinator {
     await this.deliver(task,text);
   }
   async cancel(id: string): Promise<void> {
+    if(this.adminMaintenance)throw Error('运维恢复正在进行，请稍后重试。');
     const task = this.store.get(id); if (!task) throw new Error('任务不存在');
     if (!['queued','running','waiting','uncertain'].includes(task.status)) throw new Error('任务已结束');
     this.typing.end(id);
@@ -747,6 +768,7 @@ export class Coordinator {
   }
   async shutdown(): Promise<void> {
     this.stopping = true; this.active?.abort.abort();
+    await this.admin.close();
     this.receipts.close();
     await this.typing.close();
     clearTimeout(this.mergeTimer);

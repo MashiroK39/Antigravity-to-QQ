@@ -11,6 +11,7 @@ export { normalizeGeneration } from './conversation-generation.js';
 export interface Config {
   port: number; onebotPort: number; adminToken: string; onebotToken: string;
   allowedUserIds: string[]; allowedGroupIds: string[]; enabled: boolean;
+  adminUserIds?:string[];
   endpoints: string[]; desktop?: DesktopBinding; timeoutMs: number;
   persona?: string;
   replyOnReceipt?: boolean;
@@ -114,6 +115,7 @@ export function loadConfig(): Config {
     throw new Error('data/config.json 配置无效');
   }
   config.allowedUserIds = qqIds(config.allowedUserIds);
+  config.adminUserIds = qqIds(config.adminUserIds??[]);
   config.allowedGroupIds = qqIds(config.allowedGroupIds);
   config.endpoints = config.endpoints.map(localEndpoint);
   if (config.desktop) config.desktop.endpoint = localEndpoint(config.desktop.endpoint);

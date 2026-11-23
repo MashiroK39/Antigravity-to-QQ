@@ -11,6 +11,7 @@ type Hooks={available:()=>boolean;authorized:(route:Route)=>boolean;send:(route:
   finish:(run:QuestionRun,snapshot:QuestionRunSnapshot)=>Promise<void>;error:(error:unknown)=>void;now?:()=>number;
   activity?:(task:QuestionRun['task'],active:boolean)=>void};
 export class QuestionRelay {
+  get busy(){return this.working.size>0;}
   private polling?:Promise<void>;
   private working=new Set<string>();
   private operations=new Set<Promise<unknown>>();

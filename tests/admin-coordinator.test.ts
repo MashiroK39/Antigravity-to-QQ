@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {EventEmitter} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
+import {randomUUID} from 'node:crypto';
+import {Coordinator} from '../src/coordinator.js';
+import {Store} from '../src/store.js';
+import type {Config} from '../src/config.js';
+import type {IncomingMessage,DesktopBinding} from '../src/types.js';
+import type {RecoveryState} from '../src/admin-dom.js';
+import type {OneBotServer} from '../src/onebot.js';
+import type {DesktopBridge} from '../src/desktop.js';
+
+const until=async(check:()=>boolean)=>{const end=Date.now()+2000;while(!check()){if(Date.now()>end)assert.fail('Coordinator did not settle');await delay(3);}};
+test('recovery controls are outside the paused model queue and confirmed resolution releases later work exactly once',async t=>{
+  const config:Config={port:18300,onebotPort:18301,adminToken:'a',onebotToken:'b',enabled:true,allowedUserIds:['12345','67890'],adminUserIds:['12345'],allowedGroupIds:['55555'],endpoints:['http://127.0.0.1:9222'],timeoutMs:10000};
+  const binding:DesktopBinding={endpoint:config.endpoints[0],targetId:'target',targetTitle:'Probe',conversationKey:'id:'+randomUUID(),conversationTitle:'Probe'};
+  const state:RecoveryState={...binding,draft:'',rules:[],attachments:[],untrackedAttachments:false,busy:false,waiting:false,nativeIdle:true};
+  const qq=new EventEmitter() as any,sent:Array<{text:string;route:IncomingMessage;image?:boolean}>=[];
+  qq.send=async(route:IncomingMessage,text:string)=>{sent.push({route,text});return 'message';};qq.setInputStatus=async()=>{};qq.getStatus=()=>({pendingRequests:0,connectionCount:1});qq.sendFormulaMessage=async(route:IncomingMessage,parts:any[])=>{sent.push({route,text:parts[0].text,image:true});return 'image';};
+  let calls=0;const desktop={resolveWindow:async()=>binding,resolveAdminWindow:async()=>binding,runConversation:async(_base:any,_saved:any,_label:any,prompt:string,options:any)=>{await options.onBinding(binding);calls++;if(calls===1){state.draft=prompt;return {status:'uncertain',text:'',error:'lost receipt'};}return {status:'completed',text:'NEXT_OK'};},recoveryState:async()=>structuredClone(state),clearAdminComposer:async(_base:any,_expected:any,check:()=>void)=>{check();state.draft='';},captureAdminPage:async()=>({png:Buffer.from('png'),title:'Probe',restored:false})};
+  const store=new Store(':memory:'),coordinator=new Coordinator(config,store,qq as OneBotServer,desktop as unknown as DesktopBridge);
+  t.after(async()=>{await coordinator.shutdown();store.close();});let sequence=0;
+  const message=(text:string,userId='12345',extra:Partial<IncomingMessage>={}):IncomingMessage=>({selfId:'99999',kind:'private',userId,messageId:String(++sequence),text,segments:[],...extra});
+  await coordinator.receive(message('first task','67890'));await until(()=>!coordinator.getStatus().activeTaskId&&store.blockers().length===1);
+  await coordinator.receive(message('second task','67890'));assert.equal(calls,1);assert.equal(store.list().length,2);
+  config.enabled=false;await coordinator.receive(message('/admin status'));assert.match(sent.at(-1)!.text,/桥接：暂停/);
+  await coordinator.receive(message('/admin screenshot'));assert.equal(sent.at(-1)!.image,true);assert.equal(sent.at(-1)!.route.kind,'private');
+  await coordinator.receive(message('/admin screenshot','67890'));assert.equal(sent.filter(item=>item.image).length,1);
+  await coordinator.receive(message('/admin screenshot','12345',{kind:'group',groupId:'55555',mentioned:true}));assert.equal(sent.filter(item=>item.image).length,1);
+  const task=store.blockers()[0],id=task.id.slice(0,8);
+  const confirm=async(action:string)=>{await coordinator.receive(message(`/admin ${action} ${id}`));const code=sent.at(-1)!.text.match(/ (C[A-F0-9]{10})\n/)![1];await coordinator.receive(message(`/admin ${action} ${id} ${code}`));};
+  await confirm('clear');assert.equal(state.draft,'');assert.equal(store.blockers().length,1);assert.equal(calls,1);
+  config.enabled=true;await confirm('resolve');await until(()=>!coordinator.getStatus().activeTaskId&&calls===2);
+  assert.equal(store.get(task.id)?.status,'cancelled');assert.equal(sent.filter(item=>item.text==='NEXT_OK').length,1);assert.equal(store.list().length,2);
+});

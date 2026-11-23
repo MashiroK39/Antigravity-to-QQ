@@ -45,6 +45,7 @@ test('management API requires a Bearer or browser session, local Host and same O
     const status=await fetch(base+'/api/status',{headers:auth});assert.equal(status.status,200);
     const text=await status.text();assert.ok(!text.includes(config.adminToken));assert.ok(!text.includes(config.onebotToken));
     assert.equal(JSON.parse(text).config.replyOnReceipt,false,'Missing receipt settings default to disabled');
+    assert.deepEqual(JSON.parse(text).config.adminUserIds,[],'Missing admin settings must not inherit chat permissions');
     const invalid=await fetch(base+'/api/settings',{method:'POST',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify({endpoints:['https://attacker.invalid']})});
     assert.equal(invalid.status,400);assert.deepEqual(config.endpoints,['http://127.0.0.1:9222']);
     const enable=await fetch(base+'/api/settings',{method:'POST',headers:{...auth,'Content-Type':'application/json'},body:'{"enabled":true}'});
@@ -274,7 +275,7 @@ test('settings persist persona and group policies atomically, expose independent
   const headers = { Authorization: `Bearer ${config.adminToken}`, 'Content-Type': 'application/json' };
   const settings = (value: unknown) => fetch(base + '/api/settings', { method: 'POST', headers, body: JSON.stringify(value) });
   try {
-    const input = { persona: '请用中文回答。\n保持简洁。', groupReply: { probability: 0.25, cooldownSeconds: 30 }, groupOverrides: { '123456': { probability: 1, cooldownSeconds: 0 }, '234567': { probability: 0, cooldownSeconds: 86400 } }, generation: { model: 'Observed Model', thinkingLevel: 'observed-level' }, replyOnReceipt: false, enabled: true, adminToken: 'do-not-replace' };
+    const input = { persona: '请用中文回答。\n保持简洁。', adminUserIds: ['123456789','234567890','123456789'], groupReply: { probability: 0.25, cooldownSeconds: 30 }, groupOverrides: { '123456': { probability: 1, cooldownSeconds: 0 }, '234567': { probability: 0, cooldownSeconds: 86400 } }, generation: { model: 'Observed Model', thinkingLevel: 'observed-level' }, replyOnReceipt: false, enabled: true, adminToken: 'do-not-replace' };
     assert.equal((await settings({...input,privateDebounceMs:2000,typingIndicator:false})).status, 200);
     assert.equal(config.enabled, true);
     assert.equal(config.persona, input.persona);
@@ -290,6 +291,7 @@ test('settings persist persona and group policies atomically, expose independent
     assert.equal(persisted.privateDebounceMs,2000);
     assert.equal(persisted.typingIndicator,false);
     assert.equal(persisted.adminToken, 'c'.repeat(64));
+    assert.deepEqual(persisted.adminUserIds,['123456789','234567890']);
     assert.equal(pumpCalls, 1);
     const statusResponse = await fetch(base + '/api/status', { headers });
     assert.equal(statusResponse.status, 200);
@@ -304,6 +306,7 @@ test('settings persist persona and group policies atomically, expose independent
     assert.equal(status.config.typingIndicator,false);
     assert.equal(status.config.adminToken, undefined);
     assert.equal(status.config.onebotToken, undefined);
+    assert.deepEqual(status.config.adminUserIds,['123456789','234567890']);
     for(const privateDebounceMs of [3500,4000,4500,5000,5500,6000]){
       assert.equal((await settings({privateDebounceMs})).status,200);
       assert.equal(config.privateDebounceMs,privateDebounceMs);
@@ -322,6 +325,7 @@ test('settings persist persona and group policies atomically, expose independent
       { groupOverrides: { invalid: { probability: 1, cooldownSeconds: 1 } } },
       { groupOverrides: { '123456': { probability: 2, cooldownSeconds: 1 } } },
       { persona: 'should not save', groupOverrides: [] },
+      ...['123456789',null,[123456789],['invalid'],['1234']].map(adminUserIds=>({persona:'should not save',adminUserIds})),
       { persona: 'should not save', generation: { thinkingLevel: 'high' } },
       { generation: { model: '' } }, { generation: { model: 'model\nnewline' } },
       { generation: { model: 'valid', unknown: 'field' } }, { generation: [] },
@@ -344,7 +348,52 @@ test('settings persist persona and group policies atomically, expose independent
     assert.equal((await settings({replyOnReceipt:true})).status,200);
     assert.equal(config.replyOnReceipt,true);
     assert.equal(JSON.parse(readFileSync(configPath,'utf8')).replyOnReceipt,true);
+    const chatAllowlist=[...config.allowedUserIds];
+    assert.equal((await settings({adminUserIds:[]})).status,200);
+    const cleared=await (await fetch(base+'/api/status',{headers})).json() as any;
+    assert.deepEqual(cleared.config.adminUserIds,[]);
+    assert.deepEqual(JSON.parse(readFileSync(configPath,'utf8')).adminUserIds,[]);
+    assert.deepEqual(config.allowedUserIds,chatAllowlist,'Removing admin permissions must preserve ordinary chat access');
   } finally { server.closeAllConnections(); await new Promise<void>(done => server.close(() => done())); }
+});
+
+test('access settings restore and edit admin QQ IDs, retain drafts across polling and language changes, and allow clearing admins',async()=>{
+  const status={config:{enabled:true,allowedUserIds:['12345','23456','34567'],adminUserIds:['12345'],allowedGroupIds:['45678'],endpoints:['http://127.0.0.1:9222']},qq:{connectionCount:1},bridge:{blockers:[]},tasks:[],sessions:[]};
+  const saves:Record<string,unknown>[]=[];
+  let poll!:()=>Promise<void>;
+  const dom=new JSDOM(readFileSync('public/index.html','utf8'),{url:'http://127.0.0.1:18300/#token=admin-ui-test',runScripts:'dangerously',beforeParse(window){
+    window.setInterval=((callback:()=>Promise<void>)=>{poll=callback;return 1;}) as any;
+    (window as any).fetch=async(url:string,options:RequestInit={})=>{
+      assert.equal((options.headers as Record<string,string>).Authorization,'Bearer admin-ui-test');
+      if(url==='/api/status')return {ok:true,json:async()=>structuredClone(status)};
+      if(url.startsWith('/api/tasks?'))return {ok:true,json:async()=>taskHistoryFixture(url,[])};
+      if(url==='/api/settings'){
+        const value=JSON.parse(String(options.body));saves.push(value);Object.assign(status.config,value,{adminUserIds:[...new Set(value.adminUserIds)]});
+        return {ok:true,json:async()=>({ok:true})};
+      }
+      throw Error('Unexpected request: '+url);
+    };
+  }});
+  const byId=(id:string)=>dom.window.document.getElementById(id)!;
+  const admins=byId('admins') as HTMLInputElement;
+  const label=()=>dom.window.document.querySelector('label[for="admins"]')!.textContent;
+  const language=(value:string)=>{const select=byId('ui-language') as HTMLSelectElement;select.value=value;select.dispatchEvent(new dom.window.Event('change'));};
+  const save=async(count:number)=>{byId('notice').textContent='';byId('save').click();await eventually(()=>saves.length===count&&byId('notice').textContent==='操作完成','Access settings did not finish saving');};
+  try{
+    await eventually(()=>admins.value==='12345','Saved admins must load from status');
+    assert.equal(label(),'管理员QQ');assert.match(byId('admins-help').textContent!,/必须同时在私聊白名单/);
+    admins.value='12345，23456 34567,12345';
+    await poll();assert.equal(admins.value,'12345，23456 34567,12345','Polling must preserve unsaved admin edits');
+    language('en');await eventually(()=>label()==='Administrator QQ IDs','Admin label must translate');
+    assert.match(byId('admins-help').textContent!,/must also be in the private chat allowlist/);
+    assert.equal(admins.value,'12345，23456 34567,12345');
+    language('zh-CN');await eventually(()=>label()==='管理员QQ','Chinese label must restore');
+    await save(1);
+    assert.deepEqual(saves[0],{allowedUserIds:['12345','23456','34567'],adminUserIds:['12345','23456','34567','12345'],allowedGroupIds:['45678'],endpoints:['http://127.0.0.1:9222']});
+    admins.value='';await poll();assert.equal(admins.value,'');await save(2);
+    assert.deepEqual(saves[1].adminUserIds,[]);assert.deepEqual(status.config.adminUserIds,[]);
+    assert.deepEqual(status.config.allowedUserIds,['12345','23456','34567']);
+  }finally{dom.window.close();}
 });
 
 test('dashboard edits human-readable group policies, preserves drafts during refresh, and renders persona and sessions safely', async () => {

@@ -47,6 +47,7 @@ export function managementServer(config: Config, coordinator: Coordinator, qqLog
   let desktopOperation=false;
   let privateHistories: ReturnType<Coordinator['describePrivateHistories']> | undefined;
   const ensureDesktopAvailable=()=>{
+    if(coordinator.getStatus().adminMaintenance)throw new Error('运维恢复正在进行，请稍后重试。');
     if(qqLoginOperation==='logout') throw new Error('正在退出 QQ 登录，请稍候再操作');
     if(desktopOperation) throw new Error('正在读取桌面选项或选择窗口，请稍候再操作');
   };
@@ -219,7 +220,7 @@ export function managementServer(config: Config, coordinator: Coordinator, qqLog
       }
       if (path==='/api/status' && request.method==='GET') {
         const tasks=store.list().map(taskMetadata);
-        return json(response,{config:{enabled:config.enabled,allowedUserIds:config.allowedUserIds,allowedGroupIds:config.allowedGroupIds,endpoints:config.endpoints,desktop:config.desktop,persona:config.persona,groupReply:config.groupReply,groupOverrides:config.groupOverrides,generation:config.generation??{},replyOnReceipt:config.replyOnReceipt??false,typingIndicator:config.typingIndicator??true,privateDebounceMs:config.privateDebounceMs??0,mediaRetention:config.mediaRetention??defaultMediaRetention},qq:{...qq.getStatus(),logoutAvailable:qqLogin.available(),loggingOut:qqLoginOperation==='logout'},bridge:{...coordinator.getStatus(),hasUnfinishedTasks:store.hasUnfinishedTasks()},personas:store.listPersonas(),conversationGenerations:store.listConversationGenerations?.()??[],modelCatalogs:store.listModelChoices?.()??[],conversationPersonas:store.listConversationPersonas(),sessions:store.listSessions(),tasks});
+        return json(response,{config:{enabled:config.enabled,allowedUserIds:config.allowedUserIds,adminUserIds:config.adminUserIds??[],allowedGroupIds:config.allowedGroupIds,endpoints:config.endpoints,desktop:config.desktop,persona:config.persona,groupReply:config.groupReply,groupOverrides:config.groupOverrides,generation:config.generation??{},replyOnReceipt:config.replyOnReceipt??false,typingIndicator:config.typingIndicator??true,privateDebounceMs:config.privateDebounceMs??0,mediaRetention:config.mediaRetention??defaultMediaRetention},qq:{...qq.getStatus(),logoutAvailable:qqLogin.available(),loggingOut:qqLoginOperation==='logout'},bridge:{...coordinator.getStatus(),hasUnfinishedTasks:store.hasUnfinishedTasks()},personas:store.listPersonas(),conversationGenerations:store.listConversationGenerations?.()??[],modelCatalogs:store.listModelChoices?.()??[],conversationPersonas:store.listConversationPersonas(),sessions:store.listSessions(),tasks});
       }
       if (path==='/api/sessions/conversations' && request.method==='GET') {
         privateHistories ??= coordinator.describePrivateHistories(store.listSessions()).finally(()=>{privateHistories=undefined});
@@ -254,6 +255,7 @@ export function managementServer(config: Config, coordinator: Coordinator, qqLog
         const input=await body(request);
         const next={...config};
         if (input.allowedUserIds!==undefined) next.allowedUserIds=qqIds(input.allowedUserIds);
+        if (input.adminUserIds!==undefined) next.adminUserIds=qqIds(input.adminUserIds);
         if (input.allowedGroupIds!==undefined) next.allowedGroupIds=qqIds(input.allowedGroupIds);
         if (input.persona!==undefined) next.persona=normalizePersona(input.persona);
         if (input.groupReply!==undefined) next.groupReply=normalizeGroupReply(input.groupReply);
