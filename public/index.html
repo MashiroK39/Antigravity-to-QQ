@@ -1,0 +1,1725 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Antigravity ↔ QQ</title>
+<style>
+:root{font-family:system-ui,'Microsoft YaHei',sans-serif;color:#dce6f1;background:#101722}*{box-sizing:border-box}body{max-width:1120px;margin:40px auto;padding:0 24px}h1{font-size:28px;margin-bottom:8px}h2{font-size:18px;margin-top:0}.muted{color:#98abc0;font-size:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.card{background:#192433;border:1px solid #2b3e54;border-radius:14px;padding:22px;margin:20px 0}label{display:block;margin:12px 0 6px;font-size:14px}input,textarea,select{width:100%;background:#101722;color:#dce6f1;border:1px solid #40566f;border-radius:7px;padding:10px;font:inherit}button{border:0;border-radius:7px;padding:10px 15px;margin:8px 6px 0 0;background:#8bddbf;color:#10251d;font:inherit;cursor:pointer}button.secondary{background:#31445b;color:#e4edf8}button.danger{background:#7d3741;color:white}button:disabled{opacity:.5;cursor:wait}.status{display:flex;gap:12px;flex-wrap:wrap}.pill{padding:7px 12px;border-radius:20px;background:#283950}.good{background:#235b4a}.bad{background:#713b42}pre{white-space:pre-wrap;word-break:break-word;font:14px/1.6 system-ui;margin:8px 0}#notice{position:sticky;top:10px;padding:12px;border-radius:8px;display:none;background:#304b64;z-index:3}.task{border-top:1px solid #304258;padding:16px 0}.meta{font-size:12px;color:#98abc0}.task button{font-size:13px}summary{cursor:pointer}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}@media(max-width:750px){.grid{grid-template-columns:1fr}body{margin-top:24px}}
+.check-row{display:flex;align-items:center;gap:10px}.check-row input[type="checkbox"]{width:18px;height:18px;padding:0;margin:0;flex:0 0 auto;accent-color:#8bddbf}
+textarea{min-width:0;max-width:100%}
+.persona-editor{min-width:0;margin-top:20px;padding:18px;border:1px solid #304258;border-radius:10px}.persona-editor h3{margin:0 0 12px;font-size:17px}.persona-editor p:empty{display:none}
+.image-preview{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}.image-preview figure{margin:0;max-width:100%}.image-preview img{display:block;max-width:min(260px,100%);max-height:260px;width:auto;height:auto;object-fit:contain;background:#101722;border:1px solid #40566f;border-radius:8px}.image-preview figcaption{max-width:260px;overflow-wrap:anywhere;font-size:12px;color:#98abc0}.task-images{margin:12px 0}
+.history-filter{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;margin:14px 0}.history-date-field{flex:1 1 180px;max-width:260px}.history-date-field label{margin:0 0 6px}.history-filter button{margin:0}.history-date-field input{color-scheme:dark}
+body{max-width:none;margin:0;padding:0}.app-header{max-width:1480px;margin:auto;padding:28px 32px 24px}.brand-line{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.brand-line h1{margin:0;font-size:26px;letter-spacing:-.5px}.local-badge{font-size:12px;color:#a5ddc7;background:#1c302d;border:1px solid #2d5347;border-radius:6px;padding:4px 8px}.app-header>p{margin:10px 0 18px}.app-shell{display:grid;grid-template-columns:220px minmax(0,1fr);align-items:start;gap:24px;max-width:1480px;margin:0 auto;padding:0 32px 32px}.sidebar{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto;background:#192433;border:1px solid #2b3e54;border-radius:14px;padding:16px 12px}.nav-heading{font-size:12px;color:#98abc0;margin:2px 12px 14px}.feature-nav{display:flex;flex-direction:column;gap:4px}.nav-button{position:relative;display:block;text-align:left;width:100%;margin:0;padding:12px 14px;background:transparent;color:#adbfd2;font-size:14px;line-height:20px;border:1px solid transparent}.nav-button:hover{background:#223348;color:#e4edf8}.nav-button.active{background:#203d36;border-color:#32574c;color:#b5f1d9;font-weight:600}.nav-button.active:before{content:'';position:absolute;left:-1px;top:11px;bottom:11px;width:3px;border-radius:2px;background:#8bddbf}.nav-button:focus-visible{outline:2px solid #8bddbf;outline-offset:2px}#feature-content{min-width:0}#feature-content>.card{margin:0;min-height:max(460px,calc(100vh - 202px))}#feature-content h2{font-size:21px;margin-bottom:18px}[data-feature][hidden]{display:none!important}#notice{position:fixed;top:16px;left:50%;transform:translateX(-50%);width:min(960px,calc(100% - 32px));box-shadow:0 8px 30px #0005;overflow-wrap:anywhere}
+@media(max-width:1000px){.app-shell{grid-template-columns:190px minmax(0,1fr);gap:18px;padding:0 24px 24px}.app-header{padding:24px}.nav-button{padding:11px 12px}}@media(max-width:750px){.app-header{padding:22px 18px 18px}.brand-line h1{font-size:23px}.app-shell{grid-template-columns:minmax(0,1fr);gap:16px;padding:0 18px 24px}.sidebar{position:static;max-height:none;padding:12px}.nav-heading{margin:0 6px 10px}.feature-nav{flex-direction:row;flex-wrap:wrap;gap:6px}.nav-button{width:auto;flex:1 0 calc(33.333% - 6px);text-align:center;padding:9px 7px;font-size:13px;white-space:nowrap}.nav-button.active:before{display:none}#feature-content>.card{padding:20px;min-height:300px}}@media(max-width:420px){.nav-button{flex-basis:calc(50% - 6px)}.app-header,.app-shell{padding-left:12px;padding-right:12px}}
+.language-switch{margin-left:auto;display:flex;align-items:center;gap:10px}.language-switch label{margin:0;color:#98abc0;font-size:13px;white-space:nowrap}.language-switch select{width:auto;min-width:148px;padding:8px 10px;font-size:14px}.language-switch select:focus-visible{outline:2px solid #8bddbf;outline-offset:2px}@media(max-width:750px){.language-switch{flex:1 1 100%;justify-content:flex-end}.language-switch select{min-width:140px}}html[lang="en"] .nav-button{white-space:normal;overflow-wrap:anywhere}.card p,.card label{overflow-wrap:anywhere}
+.private-history{margin-top:14px;padding:12px 14px;background:#101722;border:1px solid #304258;border-radius:8px}.private-history h3{font-size:14px;margin:0 0 8px}.private-history ol{margin:0;padding-inline-start:24px;font-size:14px}.private-history li{padding:4px 0;overflow-wrap:anywhere}.private-history .pill{display:inline-block;margin-inline-start:8px;padding:2px 7px;font-size:12px;vertical-align:middle}.private-history p{margin:8px 0 0}.private-history p:empty{display:none}
+.conversation-persona{display:flex;align-items:end;flex-wrap:wrap;gap:6px 10px;margin:6px 0 12px}.conversation-persona label{flex:1 1 180px;min-width:0;max-width:380px}.conversation-persona select{width:100%}.conversation-persona p{flex-basis:100%;margin:0}
+</style>
+<header class="app-header"><div class="brand-line"><h1>Antigravity ↔ QQ</h1><span class="local-badge">本机管理</span><div class="language-switch"><label for="ui-language">界面语言</label><select id="ui-language" aria-label="界面语言"><option value="zh-CN">简体中文</option><option value="en">English</option></select></div></div><p class="muted">每个 QQ 私聊、每个群保留独立对话。选择功能入口，管理连接、回复和任务记录。</p><div class="status" id="status"></div></header>
+<div id="notice" role="status"></div>
+<div class="app-shell"><aside class="sidebar"><p class="nav-heading">功能导航</p><nav class="feature-nav" id="feature-nav" aria-label="功能导航">
+<button type="button" class="nav-button active" data-panel="task-history" aria-controls="task-history" aria-current="page">任务记录</button>
+<button type="button" class="nav-button" data-panel="qq-login" aria-controls="qq-login">QQ 登录</button>
+<button type="button" class="nav-button" data-panel="desktop-control" aria-controls="desktop-control">桌面与桥接</button>
+<button type="button" class="nav-button" data-panel="access-settings" aria-controls="access-settings">访问与连接</button>
+<button type="button" class="nav-button" data-panel="behavior-settings" aria-controls="behavior-settings">人设管理</button>
+<button type="button" class="nav-button" data-panel="group-settings" aria-controls="group-settings">群回复策略</button>
+<button type="button" class="nav-button" data-panel="generation-settings" aria-controls="generation-settings">模型与思考</button>
+<button type="button" class="nav-button" data-panel="message-notifications" aria-controls="message-notifications">消息提示</button>
+<button type="button" class="nav-button" data-panel="qq-sessions" aria-controls="qq-sessions">独立 QQ 会话</button>
+<button type="button" class="nav-button" data-panel="media-cache" aria-controls="media-cache">图片缓存</button>
+<button type="button" class="nav-button" data-panel="data-backup" aria-controls="data-backup">数据备份</button>
+<button type="button" class="nav-button" data-panel="local-test" aria-controls="local-test">本地联调</button>
+</nav></aside><main id="feature-content">
+<section class="card" id="qq-login" data-feature aria-labelledby="heading-qq-login" hidden><h2 id="heading-qq-login">QQ 登录</h2><p class="muted">使用接收消息的 QQ 账号扫码。已连接时无需再次扫码；回复范围由“访问与连接”中的白名单和群策略控制。</p><img id="qr" alt="QQ 登录二维码" width="240" height="240" style="display:none;background:white;border-radius:8px"><p id="qr-state" class="muted">点击“显示二维码”加载。</p><button id="show-qr" class="secondary">显示二维码</button><button id="refresh-qr" class="secondary">刷新失效二维码</button><button id="logout-qq" class="danger" disabled aria-describedby="qq-logout-help">退出 QQ 登录</button><p id="qq-logout-help" class="muted">退出后需重新扫码登录；有未完成任务时请先处理。退出操作会暂停桥接，重新登录后需手动启用。</p><p id="qq-logout-state" class="muted" role="status"></p></section>
+<section class="card" id="access-settings" data-feature aria-labelledby="heading-access-settings" hidden><h2 id="heading-access-settings">访问与连接</h2><label for="owners">私聊与控制者 QQ 白名单</label><input id="owners" placeholder="例如：123456789,987654321" aria-describedby="owners-help"><p id="owners-help" class="muted">多个 QQ 号用英文逗号（,）分隔，例如：123456789,987654321。也支持中文逗号（，）或空格。</p><label for="groups">允许的群号（留空仅私聊）</label><input id="groups" placeholder="例如：123456789,987654321" aria-describedby="groups-help"><p id="groups-help" class="muted">多个群号用英文逗号（,）分隔，例如：123456789,987654321。也支持中文逗号（，）或空格；留空仅接收私聊。</p><label for="endpoints">Antigravity 调试地址</label><textarea id="endpoints" rows="3"></textarea><button id="save">保存访问设置</button><p class="muted">私聊仅响应白名单用户。允许的群中，所有成员均可聊天；群内 /status、/stop、/help 均需 @ 机器人。/stop 仅限白名单控制者停止当前 QQ 会话的任务。</p></section>
+<section class="card" id="desktop-control" data-feature aria-labelledby="heading-desktop-control" hidden><h2 id="heading-desktop-control">桌面与桥接</h2><p class="muted">请使用带调试端口的启动脚本打开 Antigravity，并保持桌面空闲、无草稿。QQ 桥接无需手动选择即可运行：未选择时，从已配置的 CDP 地址自动发现支持的窗口，优先使用该 QQ 会话已有的窗口。没有可用窗口或无法唯一确定时会提示处理，不会任意选择。也可手动指定运行窗口，并记录本地联调会话：先在桌面打开现有聊天，再扫描选择；已手动选择时使用该窗口。选择会暂停桥接，解除选择不会暂停桥接。</p><button id="discover" class="secondary">扫描桌面窗口</button><select id="targets" aria-label="桌面窗口"><option value="">请先扫描</option></select><button id="bind">选择当前窗口</button><button id="unbind" class="secondary">解除窗口选择</button><p id="binding" class="muted"></p><button id="toggle">启用桥接</button><button id="snapshot" class="secondary">检查桌面状态</button><pre id="desktop-state"></pre></section>
+<section class="card" id="message-notifications" data-feature aria-labelledby="heading-message-notifications" hidden><h2 id="heading-message-notifications">消息提示</h2><label class="check-row" for="typing-indicator"><input id="typing-indicator" type="checkbox" checked aria-describedby="typing-help"><span>处理中显示“对方正在输入…”</span></label><p id="typing-help" class="muted">默认开启。私聊任务开始处理时显示 QQ 原生输入状态，处理期间自动续期，结束、停止或等待你回答时关闭。显示效果取决于手机 QQ 和接入端支持。</p><button id="save-typing">保存输入状态设置</button><p id="typing-saved" class="muted"></p><label class="check-row" for="reply-on-receipt"><input id="reply-on-receipt" type="checkbox" aria-describedby="receipt-help"><span>收到消息后发送排队提示</span></label><p class="muted" data-typing-receipt-default>文字排队提示默认关闭，可按需开启。</p><p id="receipt-help" class="muted">仅控制私聊中的“已收到，任务…已排队”确认。开启后，正式结果全部回传成功且提示发出未满 2 分钟时，会自动尝试撤回对应提示；失败、超时或送达未确认时保留。关闭后，正常回复结果和异常提示仍保留；群聊始终不发送这类提示。保存后立即用于后续消息。</p><button id="save-receipt">保存消息提示</button><p id="receipt-saved" class="muted"></p>
+<h3>连续私聊消息合并</h3><label for="private-debounce">等待最后一条消息的时间</label>
+<select id="private-debounce" aria-describedby="debounce-help"><option value="0">关闭</option><option value="1500">1.5 秒</option><option value="2000">2 秒</option><option value="2500">2.5 秒</option><option value="3000">3 秒</option><option value="3500">3.5 秒</option><option value="4000">4 秒</option><option value="4500">4.5 秒</option><option value="5000">5 秒</option><option value="5500">5.5 秒</option><option value="6000">6 秒</option></select>
+<p id="debounce-help" class="muted">在等待时间内，同一私聊连续发送的文字和图片会合为一轮。每收到一条新消息就重新计时，合计最多 4 张图片。引用消息单独处理。</p>
+<button id="save-debounce">保存合并设置</button><p id="debounce-saved" class="muted"></p></section>
+<section class="card" id="behavior-settings" data-feature aria-labelledby="heading-behavior-settings" hidden>
+<h2 id="heading-behavior-settings">人设管理</h2><p class="muted">人设以 Antigravity 原生规则标签随本轮消息提交，聊天记录不再展开整段人设。保存后从下一轮生效，已有记录保留原样。</p>
+<section class="persona-editor" id="global-persona-editor" aria-labelledby="heading-global-persona">
+<h3 id="heading-global-persona">全局人设</h3><label for="persona">全局人设内容</label><textarea id="persona" rows="5" maxlength="20000" aria-describedby="global-persona-help" placeholder="例如：你是一位简洁、友善的助手。请用中文回答。"></textarea><p id="global-persona-help" class="muted">最多 20,000 字，可留空。用于跟随全局的 QQ 会话和本地联调；这里只保存全局人设。</p><button id="save-global-persona">保存全局人设</button><p id="global-persona-state" class="muted" role="status"></p>
+</section>
+<section class="persona-editor" id="library-persona-editor" aria-labelledby="heading-library-persona">
+<h3 id="heading-library-persona">自定义人设库</h3><label for="persona-library">人设库</label><select id="persona-library"><option value="">请选择库中人设</option></select><button id="load-persona" class="secondary" disabled>载入编辑框</button><p id="persona-library-info" class="muted"></p><label for="persona-name">人设名称（1–60 字）</label><input id="persona-name" maxlength="60" placeholder="例如：简洁助手"><label for="persona-content">自定义人设内容</label><textarea id="persona-content" rows="7" maxlength="20000" aria-describedby="persona-library-help" placeholder="例如：你是一位简洁、友善的助手。请用中文回答。"></textarea><p id="persona-library-help" class="muted">最多保存 100 个人设，名称不能重复；每个人设内容不能为空，最多 20,000 字。选择后点击“载入编辑框”仅载入此处，不会覆盖全局人设草稿。</p><button id="create-persona" class="secondary" disabled>保存为新人设</button><button id="update-persona" class="secondary" disabled>更新所选人设</button><button id="delete-persona" class="danger" disabled>删除人设</button><button id="copy-persona-to-global" class="secondary" disabled>复制到全局编辑框</button><p id="persona-library-state" class="muted" role="status"></p><p class="muted">保存或更新库中人设仅影响选用它的会话，从下一轮生效。复制到全局编辑框后，还需点击“保存全局人设”；全局保存独立文本副本，后续库中修改不会自动同步。</p>
+</section>
+</section>
+<section class="card" id="group-settings" data-feature aria-labelledby="heading-group-settings" hidden><h2 id="heading-group-settings">群回复策略</h2><p class="muted">群聊固定为聊天与公网资料查询模式，支持理解 QQ 附图；本机文件、命令、浏览器操作、下载、MCP、子代理和定时任务均禁用。群内不可使用 /appr、/approval 或 /deny，私聊保持原有能力。</p><div class="grid"><div><label for="group-probability">未被 @ 时的回复概率（0–100%）</label><input id="group-probability" type="number" min="0" max="100" step="any" value="0"></div><div><label for="group-cooldown">同一群的主动回复冷却（秒）</label><input id="group-cooldown" type="number" min="0" max="86400" step="1" value="60"></div></div><p class="muted">默认概率 0%，冷却 60 秒。群内 @ 机器人时必回，不受概率和冷却限制；群白名单、自消息与附件过滤仍然生效。同群已有排队、执行或发送中的任务时，未 @ 的消息直接略过，@ 消息仍会排队。</p><label>按群覆盖</label><p class="muted">覆盖指定群的概率和冷却；只有访问设置中允许的群才会生效。留空则使用全局策略。</p><div id="group-overrides"></div><button id="add-group-override" class="secondary">添加群策略</button><button id="save-group-settings">保存群策略</button></section>
+<section class="card" id="generation-settings" data-feature aria-labelledby="heading-generation-settings" hidden><h2 id="heading-generation-settings">默认模型与思考等级</h2><p class="muted">模型选项从手动所选窗口读取；未选择时，会从已配置的 CDP 地址自动确定可用窗口。请先配置调试地址、暂停桥接，处理完排队、运行和待核对任务，并让桌面保持空闲；读取时会短暂打开并关闭模型菜单。</p><button id="load-generation" class="secondary">从桌面读取可用选项</button><p id="generation-load-state" class="muted" role="status">尚未读取。已保存的设置会保留，不会自动改成跟随桌面。</p><p id="generation-current" class="muted"></p><div class="grid"><div><label for="generation-model">默认模型</label><select id="generation-model"><option value="">跟随桌面（不指定模型）</option></select></div><div><label for="generation-thinking">思考等级</label><select id="generation-thinking" disabled><option value="">跟随桌面</option></select></div></div><p id="generation-hint" class="muted"></p><button id="save-generation">保存模型设置</button><p id="generation-saved" class="muted"></p><p class="muted">保存只影响下一轮任务，包括本地联调；不会中断当前回复。指定模型但不指定等级时，使用桌面记录的该模型默认等级。选项不可用时会明确报错，不会自动换成其他模型。</p></section>
+<section class="card" id="qq-sessions" data-feature aria-labelledby="heading-qq-sessions" hidden><h2 id="heading-qq-sessions">独立 QQ 会话</h2><p class="muted">同一账号下，每个私聊用户、每个群使用各自的 Antigravity 对话；不同 QQ 账号也彼此隔离。每个会话可跟随全局、使用普通助手或选用库中人设，保存后从下一轮生效。白名单用户可在私聊中单独发送 /new_session 新建对话，也可发送 /new_session 周末计划 指定名称。桥接须启用，待核对任务须先处理；命令与消息统一排队，前面的任务完成后，会自动发送简短初始化消息并进行一次模型调用，确认新会话 UUID 后才切换当前私聊绑定。切换成功后的消息使用新会话，旧对话和该私聊的人设选择保留。若在 Antigravity 删除了已绑定对话，下一条 QQ 消息可在明确确认旧会话不存在后自动重建，保留人设选择；被删除的旧上下文无法恢复。</p><p class="muted">私聊发送 /show 查看对话标题和项目名称，/switch 1 切换对话，/rename 1 新名称 修改标题。发送 /project 查看项目，/project 1 在项目中新建对话。</p><p class="muted">模型提问会同步到 QQ：发送 /question 查看；/answer 2 选择，/answer text 内容 自定义，/answer skip 跳过。多选可写 /answer 1,3。群内须 @ 机器人，且仅原任务发起人可作答。</p><p class="muted">权限审批（命令、文件、网页、浏览器、下载和 MCP）会同步到 QQ：/approval 查看，/appr A12 once 仅本次允许，/appr A12 conversation 当前对话允许，/appr A12 global 全局允许，/deny A12 [替代说明] 拒绝。请使用实际编号及显示的授权范围；审批仅限白名单控制者私聊使用，群聊不可审批。</p><div id="sessions"></div></section>
+<section class="card" id="data-backup" data-feature aria-labelledby="heading-data-backup" hidden><h2 id="heading-data-backup">数据备份</h2><p>导出数据库快照</p><p class="muted">桥接运行期间也可导出，无需暂停或退出 QQ。快照包含任务记录、人设库、会话映射、模型选择和 QQ 回传状态。</p><p class="muted">快照不包含配置文件、图片与普通文件归档、QQ 登录数据，以及 Antigravity 原生会话和规则文件；这些内容需要另行备份。</p><button id="export-database" disabled>导出数据库快照</button><button id="cancel-database-export" class="secondary" hidden>取消导出</button><p id="database-backup-state" class="muted" role="status"></p><p class="muted">导出完成并通过完整性检查后，浏览器会下载一个 .sqlite 文件。恢复前请停止服务并关闭桥接，启动后先核对快照中的未完成任务，再启用桥接。</p></section>
+<section class="card" id="local-test" data-feature aria-labelledby="heading-local-test" hidden><h2 id="heading-local-test">本地联调</h2><p class="muted">本地联调仍需先在“桌面与桥接”手动选择一个现有会话，并启用桥接。测试消息发送到该会话，结果显示在任务记录，不发送到 QQ。QQ 消息自动选择运行窗口，不需要先配置本地联调。</p><textarea id="prompt" rows="2" placeholder="例如：请只回复“桥接正常”，不要使用工具。"></textarea><button id="test">发送测试消息</button></section>
+<section class="card" id="media-cache" data-feature aria-labelledby="heading-media-cache" hidden><h2 id="heading-media-cache">图片缓存</h2><p class="muted">普通文件的输入归档和生成文件也在 data/media 内，清理会一并删除，请先另存需要保留的文件。</p><p class="muted">清理桥接的 <code>data/media/</code> 图片归档及本项目隔离 QQ 的原始图片缓存，不涉及日常 QQ、数据库、登录数据或二维码。清理后相关任务的图片预览将不可用；任务文字和记录保留。</p><label class="check-row" for="media-retention-enabled"><input id="media-retention-enabled" type="checkbox"><span>自动清理过期图片</span></label><label for="media-retention-days">图片保留天数（1–3650 天）</label><input id="media-retention-days" type="number" min="1" max="3650" step="1" value="30"><button id="save-media-retention">保存清理设置</button><p id="media-retention-saved" class="muted" role="status"></p><p id="media-cache-summary" class="muted">尚未读取统计。</p><p id="media-cache-last-run" class="muted"></p><button id="refresh-media-cache" class="secondary">刷新统计</button><button id="cleanup-media-expired" class="secondary">清理过期图片</button><button id="cleanup-media-all" class="danger">清空可清理缓存</button><p class="muted">手动清理先预览并确认；“清理过期图片”使用已保存的保留天数。两种清理均跳过受保护任务及不受管理的目录；隔离 QQ 最近 1 小时的原始图片、未结束任务引用的文件也会保留。</p><p id="media-cache-state" class="muted" role="status"></p></section>
+<section class="card" id="task-history" data-feature aria-labelledby="heading-task-history"><div class="row"><h2 id="heading-task-history">任务记录</h2><button id="refresh" class="secondary">刷新</button></div><div class="history-filter"><div class="history-date-field"><label for="history-date">任务日期（北京时间）</label><input id="history-date" type="date" min="2000-01-01" max="9999-12-31"></div><button id="history-query" class="secondary">查询日期</button><button id="history-today" class="secondary">今天</button></div><p class="muted">默认跟随北京时间今天；查询日期后固定查看该日，点击“今天”恢复自动跨日。每页 50 条，按任务创建时间归属日期。未完成任务可能在其他日期，全局操作保护不受当前查询影响。</p><p id="history-summary" class="muted" role="status"></p><p id="history-error" class="muted" role="alert"></p><button id="history-prev" class="secondary" disabled>上一页</button><button id="history-next" class="secondary" disabled>下一页</button><p class="muted">“待核对”表示消息可能已经提交，不会自动重发。先检查桌面是否仍在执行，再标记已处理。图片按需查看，仅显示已校验的本机归档；预览不会再次发送 QQ 消息。</p><div id="tasks"></div></section>
+</main></div>
+<script>
+(() => {
+  const storageKey = 'agyQQUILanguage';
+  let language = 'zh-CN';
+  try { if (localStorage.getItem(storageKey) === 'en') language = 'en'; } catch {}
+  const translations = {
+  "数据备份": "Data backup",
+  "导出数据库快照": "Export database snapshot",
+  "取消导出": "Cancel export",
+  "桥接运行期间也可导出，无需暂停或退出 QQ。快照包含任务记录、人设库、会话映射、模型选择和 QQ 回传状态。": "Export while the bridge is running, without pausing or signing out of QQ. The snapshot includes task history, the persona library, conversation mappings, model selections and QQ delivery state.",
+  "快照不包含配置文件、图片与普通文件归档、QQ 登录数据，以及 Antigravity 原生会话和规则文件；这些内容需要另行备份。": "Configuration, archived images and files, QQ login data, and native Antigravity conversations and rules are not included. Back up those separately.",
+  "导出完成并通过完整性检查后，浏览器会下载一个 .sqlite 文件。恢复前请停止服务并关闭桥接，启动后先核对快照中的未完成任务，再启用桥接。": "After export and integrity verification, your browser downloads a .sqlite file. Stop the service and disable bridging before restoring. Review unfinished tasks from the snapshot before enabling bridging again.",
+  "正在生成并校验数据库快照…": "Creating and verifying the database snapshot…",
+  "正在导出…": "Exporting…",
+  "正在取消导出…": "Cancelling the export…",
+  "快照已就绪，已交给浏览器下载：{name}": "Snapshot ready; handed to your browser for download: {name}",
+  "导出失败：{error}": "Export failed: {error}",
+  "数据库快照响应无效，请重试。": "The snapshot response is invalid. Please retry.",
+  "数据库快照导出已取消。": "Database snapshot export cancelled.",
+  "导出快照不接受路径或其他参数。": "Snapshot export does not accept paths or other parameters.",
+  "已有数据库快照正在导出，请稍候再试。": "A database snapshot is already being exported. Try again shortly.",
+  "服务正在停止，暂不能导出快照。": "The service is stopping; snapshot export is unavailable.",
+  "服务正在停止，快照导出已取消。": "The service is stopping; snapshot export was cancelled.",
+  "数据库快照导出超时，请重试。": "Database snapshot export timed out. Please retry.",
+  "数据库快照未通过完整性检查，未提供下载。": "Snapshot integrity verification failed; no download was provided.",
+  "数据库快照完整性检查失败，请重试。": "Snapshot integrity verification failed. Please retry.",
+  "数据库快照完整性检查中断，请重试。": "Snapshot integrity verification was interrupted. Please retry.",
+  "数据库快照文件无效，未提供下载。": "The snapshot file is invalid; no download was provided.",
+  "备份临时目录不可用，请检查本机目录权限。": "The temporary backup directory is unavailable. Check local directory permissions.",
+  "数据库快照导出失败，请重试并检查本机磁盘空间和目录权限。": "Snapshot export failed. Retry and check local disk space and directory permissions.",
+  "数据库快照导出失败，请重试。": "Snapshot export failed. Please retry.",
+  "私聊默认人设": "Private chat default persona",
+  "保存私聊默认人设": "Save private chat default",
+  "私聊默认人设：{peer}": "Default persona for private chat {peer}",
+  "跟随私聊默认人设": "Use private chat default",
+  "对话人设": "Conversation persona",
+  "对话 {number} 的人设": "Persona for conversation {number}",
+  "保存对话人设": "Save conversation persona",
+  "私聊对话不存在或已删除": "This private conversation is missing or has been deleted.",
+  "私聊对话标识无效": "Invalid private conversation identifier.",
+  "私聊对话人设参数无效": "Invalid conversation persona selection.",
+  "服务未确认对话人设，请刷新后核对": "The conversation persona was not confirmed. Refresh to check.",
+  "人设以 Antigravity 原生规则标签随本轮消息提交，聊天记录不再展开整段人设。保存后从下一轮生效，已有记录保留原样。": "Personas are attached to each turn as native Antigravity rule chips instead of long chat text. Saved changes apply next turn; existing messages are unchanged.",
+  "本轮人设：{name} · 版本 {version}": "Persona: {name} · Version {version}",
+  "桌面拟执行命令：": "Desktop proposed command:",
+  "桌面执行命令记录：": "Desktop command record:",
+  "权限审批（命令、文件、网页、浏览器、下载和 MCP）会同步到 QQ：/approval 查看，/appr A12 once 仅本次允许，/appr A12 conversation 当前对话允许，/appr A12 global 全局允许，/deny A12 [替代说明] 拒绝。请使用实际编号及显示的授权范围；审批仅限白名单控制者私聊使用，群聊不可审批。": "Command, file, web, browser, download and MCP permissions are relayed to QQ. Use /approval to view, /appr A12 once to allow once, /appr A12 conversation to allow in this conversation, /appr A12 global to allow globally, or /deny A12 [alternative instruction] to deny. Use the actual ID and offered scope. Only allowlisted controllers may approve in private chats. Group approvals are disabled.",
+  "权限审批记录（{count}）": "Permission approval history ({count})",
+  "权限类型：{type}": "Permission type: {type}",
+  "命令执行": "Command execution",
+  "沙箱外执行": "Execution outside sandbox",
+  "读取文件": "Read files",
+  "写入文件": "Write files",
+  "读取网页": "Read web pages",
+  "浏览器操作": "Browser actions",
+  "下载文件": "File downloads",
+  "MCP 工具": "MCP tools",
+  "请求说明：{description}": "Request: {description}",
+  "申请原因：{reason}": "Reason: {reason}",
+  "子代理审批：{name} · {id}": "Subagent approval: {name} · {id}",
+  "当前对话授权作用于该子代理会话。": "Conversation-scoped permission applies to this subagent conversation.",
+  "审批 {id} · {state}": "Approval {id} · {state}",
+  "等待审批": "Awaiting approval",
+  "正在提交审批": "Submitting approval",
+  "审批决定已提交": "Approval decision submitted",
+  "审批已结束": "Approval ended",
+  "审批提交结果待核对": "Approval submission needs review",
+  "审批人：{actor} · 决定时间：{date}": "Controller: {actor} · Decision time: {date}",
+  "尚无 QQ 审批决定": "No QQ decision yet",
+  "仅本次": "This execution only",
+  "当前 Antigravity 对话": "Current Antigravity conversation",
+  "Antigravity 全局": "Antigravity global",
+  "允许 · {scope}": "Allowed · {scope}",
+  "拒绝 · {reason}": "Denied · {reason}",
+  "未填写替代说明": "No alternative instruction",
+  "持久授权规则：{rule}": "Persistent permission rule: {rule}",
+  "工作目录：{cwd}": "Working directory: {cwd}",
+  "执行环境：{shell}": "Shell: {shell}",
+  "提交结果：{outcome}": "Submission result: {outcome}",
+  "提交已确认": "Submission confirmed",
+  "尚未提交": "Not submitted",
+  "提交结果待核对": "Submission needs review",
+  "审批已失效": "Approval expired",
+  "模型提问会同步到 QQ：发送 /question 查看；/answer 2 选择，/answer text 内容 自定义，/answer skip 跳过。多选可写 /answer 1,3。群内须 @ 机器人，且仅原任务发起人可作答。": "Model questions are relayed to QQ. Use /question to view them, /answer 2 to choose, /answer text your answer to write in, or /answer skip to skip. For multiple choice, use /answer 1,3. Group commands require an @ mention and only the original requester can answer.",
+  "需要 application/json": "Content-Type must be application/json.",
+  "请求过大": "The request is too large.",
+  "请求必须为 JSON 对象": "The request must be a JSON object.",
+  "正在退出 QQ 登录，请稍候再操作": "QQ is signing out. Please wait before trying another action.",
+  "正在读取桌面选项或选择窗口，请稍候再操作": "Desktop options are being read or a window is being selected. Please wait before trying another action.",
+  "正在退出 QQ 登录，请稍候": "QQ is signing out. Please wait.",
+  "二维码正在刷新，请稍候": "The QR code is refreshing. Please wait.",
+  "读取模型选项前，请暂停桥接并处理所有排队、运行、等待确认和待核对任务": "Before reading model options, pause the bridge and resolve all queued, running, approval-pending, and uncertain tasks.",
+  "管理页面会话已失效，请刷新页面后重试。": "Your dashboard session has expired. Refresh the page and try again.",
+  "人设库管理不接受查询参数": "Persona library requests do not accept query parameters.",
+  "人设标识或操作无效": "The persona ID or operation is invalid.",
+  "删除人设不接受额外参数": "Deleting a persona does not accept extra parameters.",
+  "人设必须包含 name 和 content 文本，不接受额外参数": "A persona requires name and content strings. Extra parameters are not accepted.",
+  "会话人设选择不接受查询参数": "Session persona requests do not accept query parameters.",
+  "会话人设选择需要 sessionKey，以及 null、空字符串或有效 UUID 的 personaId，不接受额外参数": "A session persona selection requires sessionKey and a personaId that is null, an empty string, or a valid UUID. Extra parameters are not accepted.",
+  "图片缓存管理不接受查询参数": "Image cache requests do not accept query parameters.",
+  "图片清理模式无效": "The image cleanup mode is invalid.",
+  "请先预览图片缓存清理范围": "Preview the image cache cleanup scope first.",
+  "图片预览不接受额外参数": "Image previews do not accept extra parameters.",
+  "该任务的图片缓存已清理，文字记录仍保留。": "This task's cached images have been deleted. Its text records are still available.",
+  "没有找到该任务的图片": "No image was found for this task.",
+  "图片缓存已清理": "Image cache cleaned",
+  "图片校验或读取失败，文件可能已被移动或修改；未显示未验证内容。": "The image could not be verified or read. The file may have been moved or modified. Unverified content was not displayed.",
+  "QQ 登录二维码尚未生成，请先启动 QQ 接入端。": "The QQ login QR code is not ready. Start the QQ connector first.",
+  "刷新二维码不接受额外参数": "Refreshing the QR code does not accept extra parameters.",
+  "QQ 已连接，不需要刷新登录二维码": "QQ is connected. There is no need to refresh the login QR code.",
+  "此部署尚未安装 SnowCat 二维码控制，请先启动本机 QQ 接入端": "SnowCat QR code controls are not installed for this deployment. Start the local QQ connector first.",
+  "二维码刷新未完成，请稍后重试并检查 QQ 接入端状态。": "The QR code refresh did not complete. Check the QQ connector's status and try again later.",
+  "退出 QQ 登录不接受额外参数": "Signing out of QQ does not accept extra parameters.",
+  "图片缓存正在清理，请稍后退出 QQ": "The image cache is being cleaned. Wait before signing out of QQ.",
+  "此部署尚未提供 QQ 退出登录控制": "QQ sign-out controls are not available for this deployment.",
+  "请先处理所有排队、运行、待核对和正在发送的任务，再退出 QQ 登录": "Resolve all queued, running, uncertain, and sending tasks before signing out of QQ.",
+  "仍检测到 QQ 接入连接，请核对接入端状态": "A QQ connector connection is still active. Check the connector's status.",
+  "模型选项仅从已选择的桌面窗口读取，不接受额外参数": "Model options are read only from the selected desktop window. Extra parameters are not accepted.",
+  "请先选择桌面运行窗口": "Select the desktop window first.",
+  "尚未选择桌面运行窗口": "No desktop window is selected.",
+  "CDP地址格式错误": "The CDP address format is invalid.",
+  "enabled必须是boolean": "enabled must be a boolean.",
+  "请先设置私聊或群白名单，并选择桌面运行窗口": "Set a private-chat or group allowlist and select a desktop window first.",
+  "请先停止并处理所有排队、运行或待核对任务，再切换绑定": "Stop and resolve all queued, running, or uncertain tasks before changing the binding.",
+  "目标不在已配置CDP地址中": "The target is not at a configured CDP address.",
+  "目标已不存在，请重新扫描": "The target no longer exists. Scan again.",
+  "请在 Antigravity 打开一个现有会话作为窗口和本地联调基准": "Open an existing Antigravity conversation to use as the window and local test reference.",
+  "请等窗口空闲、处理确认并清空草稿后再选择": "Wait until the window is idle, resolve any approval requests, and clear the draft before selecting it.",
+  "绑定检查期间有新任务进入，请先处理任务再重试": "New tasks arrived while the binding was being checked. Resolve them before trying again.",
+  "请先处理所有未结束任务": "Resolve all unfinished tasks first.",
+  "缺少测试消息": "A test message is required.",
+  "图片缓存清理设置格式无效": "The image cache cleanup settings have an invalid format.",
+  "图片缓存自动清理开关必须为 boolean": "The automatic image cache cleanup setting must be a boolean.",
+  "图片缓存保留天数须为 1–3650 的整数": "The image cache retention period must be an integer from 1 to 3650 days.",
+  "收到消息后的排队提示开关必须为 boolean": "The queue acknowledgment setting must be a boolean.",
+  "模型设置格式无效": "The model settings have an invalid format.",
+  "模型名称须为 1–200 字符的单行文本": "The model name must be a single line of 1–200 characters.",
+  "思考等级须为 1–80 字符的单行文本": "The thinking level must be a single line of 1–80 characters.",
+  "设置思考等级时必须同时选择模型": "Select a model when specifying a thinking level.",
+  "群回复设置格式无效": "The group reply settings have an invalid format.",
+  "群回复概率须为 0–1，最短间隔须为 0–86400 秒": "The group reply probability must be between 0 and 1, and the minimum interval must be between 0 and 86400 seconds.",
+  "各群回复设置格式无效（最多 500 个群）": "The per-group reply settings have an invalid format. At most 500 groups are allowed.",
+  "群号必须是数字": "Group IDs must contain only digits.",
+  "CDP 地址必须是本机 HTTP 地址，例如 http://127.0.0.1:9222": "The CDP address must be a local HTTP address, such as http://127.0.0.1:9222.",
+  "QQ 号码必须是数字字符串数组": "QQ account IDs must be an array of digit-only strings.",
+  "data/config.json 配置无效": "The configuration in data/config.json is invalid.",
+  "管理页面、OneBot、QQ 管理端和 Antigravity 调试端口不能冲突": "The dashboard, OneBot, QQ management and Antigravity debugging ports must not conflict.",
+  "运行端口必须是 1024–65535 的整数": "Service ports must be integers from 1024 to 65535.",
+  "人设应为不超过 20,000 字符的文本": "The persona must be text of no more than 20,000 characters.",
+  "人设 ID 格式无效": "The persona ID format is invalid.",
+  "人设名称须为 1–60 字符，不能包含控制字符": "The persona name must be 1–60 characters and cannot contain control characters.",
+  "人设内容不能为空": "Persona content cannot be empty.",
+  "无法读取人设库，请检查本地数据库": "The persona library could not be read. Check the local database.",
+  "人设库最多保存 100 条，请先删除不再使用的人设": "The persona library can hold up to 100 entries. Delete unused personas first.",
+  "人设名称已存在": "A persona with this name already exists.",
+  "人设不存在": "The persona does not exist.",
+  "该人设仍被会话使用，请先更改这些会话的人设选择": "This persona is still assigned to sessions. Change their persona selections first.",
+  "会话标识无效": "The session identifier is invalid.",
+  "会话不存在": "The session does not exist.",
+  "人设设置未能保存，请检查本地数据库": "The persona settings could not be saved. Check the local database.",
+  "本机 SnowCat 登录控制尚未安装完整，请检查运行文件和本地管理凭据。": "Local SnowCat login controls are not fully installed. Check the runtime files and local management credentials.",
+  "未能关闭并确认 QQ 自动登录，尚未执行退出。": "QQ automatic login could not be disabled and verified. Sign-out has not been performed.",
+  "QQ 本地管理服务未启动，无法确认自动登录已关闭，尚未执行退出。请检查专用接入端 webui.json 中的 autoLoginAccount 是否为空字符串，再重试“退出 QQ 登录”。": "The local QQ management service is not running, so automatic login could not be verified as disabled. Sign-out has not been performed. Check that autoLoginAccount is an empty string in the dedicated connector's webui.json, then try signing out of QQ again.",
+  "未能重新启动本机隔离 QQ 接入端，请检查本地进程和日志。": "The local isolated QQ connector could not be restarted. Check the local processes and logs.",
+  "QQ 接入端已响应，但未能确认已退出并生成新二维码，请检查本地日志。": "The QQ connector responded, but sign-out and a new QR code could not be confirmed. Check the local logs.",
+  "QQ 接入端的本地管理服务未启动，未能确认已退出并生成新二维码，请检查本地注入日志。": "The QQ connector's local management service is not running. Sign-out and a new QR code could not be confirmed. Check the local injection logs.",
+  "桥接专用 QQ 的进程记录已失效，请重新启动该接入端后再试。": "The dedicated QQ connector's process record is no longer valid. Restart that connector and try again.",
+  "桥接专用 QQ 的进程记录指向了其他程序，已拒绝退出。": "The dedicated QQ connector's process record points to another program. Sign-out was refused.",
+  "桥接专用 QQ 子进程发生变化，请稍后重试。": "A child process of the dedicated QQ connector changed. Try again later.",
+  "桥接专用 QQ 进程发生变化，请稍后重试。": "The dedicated QQ connector process changed. Try again later.",
+  "检测到另一个桥接专用 QQ 实例，请先处理重复实例后重试。": "Another instance of the dedicated QQ connector is running. Resolve the duplicate instance before trying again.",
+  "桥接专用 QQ 仍有进程未结束，请检查接入端状态后重试。": "Some dedicated QQ connector processes are still running. Check the connector's status before trying again.",
+  "QQ 正在退出登录，请稍候。": "QQ is signing out. Please wait.",
+  "本机 SnowCat 二维码控制尚未安装完整，请检查接入端文件。": "Local SnowCat QR code controls are not fully installed. Check the connector files.",
+  "QQ 接入端管理服务未启动，无法刷新二维码。可点击“退出 QQ 登录”重建接入端，再刷新二维码。": "The QQ connector's management service is not running, so the QR code cannot be refreshed. Use Sign out of QQ to restart the connector, then refresh the QR code.",
+  "QQ 接入端管理服务请求失败或超时，请稍后重试并检查接入端状态。": "The QQ connector management request failed or timed out. Check the connector's status and try again later.",
+  "无法验证 QQ 接入端的本地管理凭据，请检查接入端配置。": "The QQ connector's local management credentials could not be verified. Check the connector configuration.",
+  "QQ 当前未处于可刷新二维码的待扫码状态，请等待登录完成或先退出 QQ。": "QQ is not currently waiting for a QR code scan that can be refreshed. Wait for login to finish or sign out of QQ first.",
+  "QQ 接入端未能刷新登录二维码，请稍后重试。": "The QQ connector could not refresh the login QR code. Try again later.",
+  "QQ 接入端未在规定时间内返回新的待扫码二维码，请稍后重试。": "The QQ connector did not return a new QR code for scanning in time. Try again later.",
+  "QQ 登录二维码正在刷新，请稍候。": "The QQ login QR code is refreshing. Please wait.",
+  "服务正在停止，请稍后再清理": "The service is stopping. Try cleaning the cache later.",
+  "图片缓存正在清理，请稍后": "The image cache is being cleaned. Please wait.",
+  "清理设置已改变，请重新预览": "The cleanup settings have changed. Preview the cleanup again.",
+  "清理预览已失效，请重新预览并确认": "The cleanup preview has expired or is no longer valid. Preview and confirm again.",
+  "自动清理尚未启用": "Automatic cleanup is not enabled.",
+  "图片缓存目录未通过安全检查，已跳过清理。": "The image cache directory failed safety checks and was skipped during cleanup.",
+  "QQ 原始图片缓存未通过安全检查，未清理该项。": "The original QQ image cache failed safety checks. This item was not deleted.",
+  "图片清理截止时间无效": "The image cleanup cutoff time is invalid.",
+  "图片清理排除任务列表无效": "The list of tasks excluded from image cleanup is invalid.",
+  "图片清理时间无效": "The image cleanup time is invalid.",
+  "任务查询仅接受各一次的 date 和 page 参数": "Task queries accept only date and page, each at most once.",
+  "日期必须为 YYYY-MM-DD 格式，范围为 2000–9999 年": "The date must use YYYY-MM-DD format, with a year from 2000 to 9999.",
+  "日期必须是真实日历日期，范围为 2000–9999 年": "The date must be a valid calendar date, with a year from 2000 to 9999.",
+  "页码必须为 1–1000000 的整数，不接受前导零": "The page number must be an integer from 1 to 1000000, without leading zeros.",
+  "任务分页范围无效": "The task pagination range is invalid.",
+  "每条消息最多支持 4 张图片。": "Each message supports up to 4 images.",
+  "图片处理已取消或超时。": "Image processing was cancelled or timed out.",
+  "图片格式无效；仅支持 PNG、JPEG、WebP 和 GIF，不支持 SVG。": "The image format is invalid. Only PNG, JPEG, WebP, and GIF are supported; SVG is not supported.",
+  "图片缓存需要本机绝对项目路径。": "The image cache requires an absolute local project path.",
+  "QQ 图片缓存目录配置无效。": "The QQ image cache directory configuration is invalid.",
+  "图片处理超时配置无效。": "The image processing timeout configuration is invalid.",
+  "QQ 图片标识无效，不能使用消息中的路径或网址。": "The QQ image identifier is invalid. Paths or URLs from the message cannot be used.",
+  "QQ 图片接口 get_image 响应超时，请检查 QQ 接入端的本地图片读取补丁是否已启用后重试。": "The QQ get_image request timed out. Check that the local image reading patch is enabled in the QQ connector, then try again.",
+  "QQ 图片下载失败，请重新发送图片后再试。": "The QQ image download failed. Resend the image and try again.",
+  "QQ 图片接口没有返回可用文件。": "The QQ image API did not return a usable file.",
+  "QQ 图片大小信息无效。": "The QQ image size metadata is invalid.",
+  "单张图片不能超过 10 MiB。": "Each image must not exceed 10 MiB.",
+  "每条消息的图片总大小不能超过 25 MiB。": "The total image size per message must not exceed 25 MiB.",
+  "本轮图片输出目录无法创建或已经存在，未复用历史文件。": "The image output directory for this turn could not be created or already exists. Files from earlier turns were not reused.",
+  "本轮图片目录只能包含直接保存的图片文件，不能包含子目录或链接。": "The image directory for this turn may contain only image files saved directly in it, with no subdirectories or links.",
+  "已保存图片信息无效。": "The saved image metadata is invalid.",
+  "只能读取已验证并归档的任务图片。": "Only verified, archived task images can be read.",
+  "图片清单无效。": "The image manifest is invalid.",
+  "图片与归档清单不匹配，已停止读取。": "The image does not match the archive manifest. Reading was stopped.",
+  "已归档图片内容发生变化，已停止读取。": "The archived image content has changed. Reading was stopped.",
+  "只能回传本轮专属目录中直接保存的图片。": "Only images saved directly in this turn's dedicated directory can be sent back.",
+  "本轮输出图片总大小不能超过 25 MiB。": "The total output image size for this turn must not exceed 25 MiB.",
+  "本轮尚未创建图片输出目录，不能读取任意文件。": "No image output directory has been created for this turn. Arbitrary files cannot be read.",
+  "本轮图片输出目录已变更，已停止读取。": "The image output directory for this turn has changed. Reading was stopped.",
+  "QQ 未提供可信本地图片缓存；不会下载消息中的网址。": "QQ did not provide a trusted local image cache file. URLs in the message will not be downloaded.",
+  "图片文件不在允许的本机缓存目录内。": "The image file is outside the allowed local cache directories.",
+  "图片来源必须是普通本地文件，不能是链接。": "The image source must be a regular local file, not a link.",
+  "图片真实路径超出允许的缓存目录。": "The image's resolved path is outside the allowed cache directories.",
+  "读取图片时来源发生变化。": "The image source changed while it was being read.",
+  "输出图片早于本轮任务，不能作为本轮结果回传。": "The output image predates this task and cannot be sent as this turn's result.",
+  "图片尚未写入完成，请等待图片保存完成后重试。": "The image is still being written. Wait until it is saved, then try again.",
+  "图片任务标识无效。": "The image task identifier is invalid.",
+  "图片缓存目录被替换或包含链接，已停止写入。": "The image cache directory was replaced or contains a link. Writing was stopped.",
+  "图片缓存读取或保存失败，请检查本机目录后重试。": "The image cache could not be read or saved. Check the local directories and try again.",
+  "图片元数据无效或超出桌面支持范围，未上传。": "The image metadata is invalid or exceeds desktop limits. No image was uploaded.",
+  "图片实际文件名重复或无效，无法核对桌面附件。": "The actual image filenames are duplicated or invalid. Desktop attachments cannot be verified.",
+  "图片文件大小已改变，未上传。": "The image file size has changed. No image was uploaded.",
+  "图片文件校验失败，未上传。": "Image verification failed. No image was uploaded.",
+  "图片内容与 MIME 类型不一致，未上传。": "The image content does not match its MIME type. No image was uploaded.",
+  "上传前会话身份改变。": "The conversation identity changed before upload.",
+  "桌面已有草稿、附件或未处理任务，未上传。": "The desktop already has a draft, attachments, or unresolved tasks. No image was uploaded.",
+  "图片上传目前仅支持已验证的 Antigravity App。": "Image uploads currently support only the verified Antigravity App layout.",
+  "无法唯一定位图片输入容器。": "A unique image input container could not be located.",
+  "当前图片上传控件不受支持。": "The current image upload control is not supported.",
+  "CDP 地址必须使用本机 loopback 地址。": "The CDP address must use a local loopback address.",
+  "无法连接 Antigravity 桌面调试服务：桌面未启动或未以调试方式启动。请保存工作并完全退出 App，再运行 scripts/start-antigravity.ps1，然后重新发现并绑定窗口；不会自动重发。": "Cannot connect to the Antigravity desktop debugging service. The app is not running or was started without debugging enabled. Save your work, fully exit the app, run scripts/start-antigravity.ps1, then discover and bind the window again. The message will not be resent automatically.",
+  "连接 Antigravity 桌面调试服务超时。请检查 App 和本机调试端口是否正常，再重新发现并绑定窗口；不会自动重发。": "The connection to the Antigravity desktop debugging service timed out. Check the app and local debugging port, then discover and bind the window again. The message will not be resent automatically.",
+  "无法读取 Antigravity 桌面调试服务。请检查 App 和调试端口，再重新发现并绑定窗口；不会自动重发。": "The Antigravity desktop debugging service could not be read. Check the app and debugging port, then discover and bind the window again. The message will not be resent automatically.",
+  "CDP 请求失败。": "The CDP request failed.",
+  "CDP 连接出错。": "A CDP connection error occurred.",
+  "CDP 连接已断开。": "The CDP connection was disconnected.",
+  "CDP 连接不可用。": "The CDP connection is unavailable.",
+  "桌面脚本执行失败。": "The desktop script failed to execute.",
+  "CDP 已关闭。": "CDP has been closed.",
+  "桌面会话已切换或重新载入，请重新绑定；本次不会自动重发。": "The desktop conversation was switched or reloaded. Bind it again. This message will not be resent automatically.",
+  "提交期间出现其他桌面用户消息，无法安全归属本轮回复。": "Another user message appeared on the desktop during submission. The response cannot safely be attributed to this turn.",
+  "检测到另一条桌面用户消息，无法安全归属本轮回复。": "Another desktop user message was detected. The response cannot safely be attributed to this turn.",
+  "发现地址应为 http://127.0.0.1:端口。": "The discovery address should use http://127.0.0.1:PORT.",
+  "桌面调试服务返回了无效的窗口列表，请检查调试端口。": "The desktop debugging service returned an invalid window list. Check the debugging port.",
+  "CDP target 列表格式错误。": "The CDP target list has an invalid format.",
+  "窗口包含多个可控制的聊天上下文，无法安全绑定。": "The window contains multiple controllable chat contexts and cannot be bound safely.",
+  "未发现受支持的 Antigravity 聊天页面。": "No supported Antigravity chat page was found.",
+  "绑定的 Antigravity 窗口已不存在，请重新发现并绑定。": "The bound Antigravity window no longer exists. Discover and bind a window again.",
+  "聊天页面不再可识别。": "The chat page can no longer be recognized.",
+  "模型菜单未能打开，未发送消息。": "The model menu could not be opened. No message was sent.",
+  "模型菜单未能关闭，请检查桌面后重试。": "The model menu could not be closed. Check the desktop and try again.",
+  "该桌面窗口已有桥接任务运行，无法读取模型列表。": "A bridge task is already running in this desktop window. The model list cannot be read.",
+  "桌面模型菜单已经打开，请先关闭该菜单。": "The desktop model menu is already open. Close it first.",
+  "读取期间桌面模型发生改变，请重新读取。": "The desktop model changed while options were being read. Read them again.",
+  "指定思考等级时必须同时指定模型。": "A model must also be specified when setting a thinking level.",
+  "无法唯一确定该模型的默认思考等级，请明确选择等级。": "A unique default thinking level could not be determined for this model. Select a level explicitly.",
+  "该模型不支持单独指定思考等级。": "This model does not support setting a separate thinking level.",
+  "桌面未确认模型和思考等级已生效，未发送消息。": "The desktop did not confirm that the model and thinking level were applied. No message was sent.",
+  "模型设置在填写前发生改变，未发送消息。": "The model settings changed before the draft was entered. No message was sent.",
+  "桌面输入框已有草稿，请先处理草稿。": "The desktop input already contains a draft. Resolve it first.",
+  "桌面输入框已有附件，请先处理附件。": "The desktop input already contains attachments. Resolve them first.",
+  "桌面会话忙碌或等待确认，请先处理当前任务。": "The desktop conversation is busy or awaiting approval. Resolve the current task first.",
+  "该桌面窗口已有桥接任务运行。": "A bridge task is already running in this desktop window.",
+  "消息不能为空。": "The message cannot be empty.",
+  "自动切换要求保存的会话具有稳定 UUID，请重新绑定。": "Automatic switching requires a stable UUID for the saved conversation. Bind it again.",
+  "未能核对切换后的会话 UUID；未发送消息。": "The conversation UUID could not be verified after switching. No message was sent.",
+  "无法定位图片上传控件。": "The image upload control could not be located.",
+  "未取得真实图片上传控件，未上传。": "The actual image upload control could not be obtained. No image was uploaded.",
+  "上传期间草稿或会话状态改变，未发送。": "The draft or conversation state changed during upload. No message was sent.",
+  "上传后的附件与本轮图片不一致，未发送。": "The uploaded attachments do not match this turn's images. No message was sent.",
+  "图片缩略图或上传状态未能就绪，未发送。": "The image thumbnails or upload status did not become ready. No message was sent.",
+  "无法确认输入框焦点，未发送。": "Input focus could not be confirmed. No message was sent.",
+  "填写后草稿或会话状态改变，未点击发送。": "The draft or conversation state changed after text entry. Send was not clicked.",
+  "填写后附件已改变或尚未就绪，未点击发送。": "The attachments changed or were not ready after text entry. Send was not clicked.",
+  "填写后模型或思考等级发生改变，未点击发送。": "The model or thinking level changed after text entry. Send was not clicked.",
+  "草稿已填写，但发送按钮尚未就绪；请检查桌面。": "The draft was entered, but the Send button is not ready. Check the desktop.",
+  "新建后仍指向已有会话，未继续采集回复。": "Creating a new conversation still led to an existing one. Response collection was stopped.",
+  "首条消息可能已经提交，但未能确认新会话 UUID；请核对桌面，不会自动重发。": "The first message may have been submitted, but the new conversation UUID could not be confirmed. Check the desktop. The message will not be resent automatically.",
+  "Antigravity 正在等待桌面确认，请在桌面处理后继续。": "Antigravity is awaiting approval on the desktop. Handle the request there to continue.",
+  "等待桌面确认超时；任务可能仍在运行，未自动重发。": "Waiting for desktop approval timed out. The task may still be running; the message was not resent automatically.",
+  "未能在时限内确认本轮完整回复；任务可能仍在运行，未自动重发。": "A complete response for this turn could not be confirmed in time. The task may still be running; the message was not resent automatically.",
+  "图片上传已中断，浏览器可能仍在处理附件；请在桌面核对并移除本轮草稿或附件后手动解除待核对状态。": "Image upload was interrupted, but the browser may still be processing attachments. Check the desktop and remove this turn's draft or attachments before manually clearing the uncertain state.",
+  "任务停止后仍有草稿或附件，请在桌面核对；未清理输入框。": "A draft or attachments remain after the task stopped. Check the desktop. The input was not cleared.",
+  "未能确认桌面任务已停止；保留不确定状态，请检查桌面。": "The desktop task could not be confirmed as stopped. Its state remains uncertain; check the desktop.",
+  "会话正在等待桌面确认，请在桌面取消当前操作。": "The conversation is awaiting desktop approval. Cancel the current action on the desktop.",
+  "桌面仍有草稿或附件，请先手动核对；未清理输入框。": "The desktop still has a draft or attachments. Check them manually first. The input was not cleared.",
+  "当前是 Antigravity 首页；请手动打开已有聊天后绑定。": "Antigravity is on its home page. Manually open an existing chat before binding.",
+  "当前地址与侧栏选中会话不一致，请等待页面载入完成。": "The current URL does not match the conversation selected in the sidebar. Wait for the page to finish loading.",
+  "检测到多个聊天面板，无法安全选择。": "Multiple chat panels were detected. One cannot be selected safely.",
+  "当前页面不是已支持的 Antigravity 聊天布局。": "The current page does not use a supported Antigravity chat layout.",
+  "无法唯一定位当前会话的输入框。": "A unique input field could not be located for the current conversation.",
+  "没有可识别的现有会话消息；请在桌面打开已有聊天。": "No existing conversation messages could be identified. Open an existing chat on the desktop.",
+  "此布局既无可观察会话 ID，也无可验证标题。": "This layout has neither an observable conversation ID nor a verifiable title.",
+  "会话轮次信息尚未载入，无法建立稳定消息边界。": "Conversation turn information has not loaded. A stable message boundary cannot be established.",
+  "会话身份改变，已停止操作。": "The conversation identity changed. The operation was stopped.",
+  "无法唯一定位停止按钮。": "A unique Stop button could not be located.",
+  "桌面会话忙碌或等待确认。": "The desktop conversation is busy or awaiting approval.",
+  "输入框草稿已改变，已停止操作。": "The input draft changed. The operation was stopped.",
+  "桌面附件已改变或尚未就绪，已停止操作。": "The desktop attachments changed or are not ready. The operation was stopped.",
+  "桌面存在错误提示，已停止操作。": "The desktop is showing an error. The operation was stopped.",
+  "输入框不唯一。": "The input field could not be uniquely identified.",
+  "发送按钮不可用。": "The Send button is unavailable.",
+  "保存的会话 UUID 无效，未切换。": "The saved conversation UUID is invalid. No conversation switch was made.",
+  "切换前会话身份已改变。": "The conversation identity changed before switching.",
+  "当前会话忙碌、有草稿或附件或等待处理，未切换。": "The current conversation is busy, has a draft or attachments, or needs attention. No conversation switch was made.",
+  "自动创建和切换目前仅支持已验证的 Antigravity App。": "Automatic conversation creation and switching currently support only the verified Antigravity App layout.",
+  "无法唯一定位新会话入口。": "A unique New Conversation control could not be located.",
+  "设置模型时会话身份改变，未发送消息。": "The conversation identity changed while setting the model. No message was sent.",
+  "桌面忙碌、有草稿或等待处理，无法读取或设置模型。": "The desktop is busy, contains a draft, or needs attention. The model cannot be read or changed.",
+  "当前桌面布局尚不支持模型设置。": "The current desktop layout does not yet support model settings.",
+  "无法唯一定位当前会话的模型选择按钮。": "A unique model selection button could not be located for the current conversation.",
+  "无法识别桌面当前模型标签。": "The current desktop model label could not be identified.",
+  "桌面模型选择按钮当前不可用。": "The desktop model selection button is currently unavailable.",
+  "模型菜单尚未就绪。": "The model menu is not ready.",
+  "桌面模型列表为空或存在重名，无法安全匹配。": "The desktop model list is empty or contains duplicate names. A model cannot be matched safely.",
+  "该模型没有可观察的思考等级菜单。": "This model has no observable thinking level menu.",
+  "思考等级菜单尚未就绪。": "The thinking level menu is not ready.",
+  "思考等级列表为空或存在歧义。": "The thinking level list is empty or ambiguous.",
+  "桌面标记了多个默认思考等级，无法安全选择。": "The desktop marks multiple thinking levels as default. One cannot be selected safely.",
+  "测试消息长度应为 1–20,000 字符": "The test message must be 1–20,000 characters.",
+  "请先绑定会话": "Bind a conversation first.",
+  "请先启用桥接": "Enable the bridge first.",
+  "本地联调状态检查需要先手动选择桌面会话；QQ 桥接无需此步骤": "To inspect local test status, first select a desktop conversation manually. QQ bridging does not require this step.",
+  "本地联调需要先手动选择桌面会话；QQ 桥接无需此步骤": "Local testing requires a manually selected desktop conversation. QQ bridging does not require this step.",
+  "启用桥接前，请先设置私聊或群白名单": "Set a private-chat or group allowlist before enabling the bridge.",
+  "启用桥接前，请配置至少一个有效的本机 CDP 地址": "Configure at least one valid local CDP endpoint before enabling the bridge.",
+  "CDP 地址在读取期间已改变，请重新读取模型选项": "The CDP endpoints changed while reading. Read the model options again.",
+  "桥接尚未启用，请在本地管理页面启用。": "The bridge is not enabled. Enable it in the local dashboard.",
+  "本地联调需要先选择一个桌面会话；QQ 桥接可自动选择运行窗口": "Select a desktop conversation before local testing. QQ bridging can select its run window automatically.",
+  "本地联调会话已解除选择，请重新选择后再测试": "The local test conversation selection was cleared. Select a conversation again before testing.",
+  "未找到受支持的 Antigravity 桌面窗口。请通过 scripts/start-antigravity.ps1 启动 App，并检查已配置的 CDP 地址；未发送消息。": "No supported Antigravity desktop window was found. Start the app with scripts/start-antigravity.ps1 and check the configured CDP endpoints. No message was sent.",
+  "检测到多个受支持的 Antigravity 桌面窗口，请在管理页面选择首选运行窗口；未发送消息。": "Multiple supported Antigravity desktop windows were found. Select the preferred run window in the dashboard. No message was sent.",
+  "发送者已不在白名单中": "The sender is no longer on the allowlist.",
+  "新建会话仅支持 QQ 私聊": "Creating a new conversation is supported only in QQ private chats.",
+  "此会话选择的人设已不存在，请在管理页面重新选择后再发送消息": "The persona selected for this session no longer exists. Select another persona in the dashboard before sending a message.",
+  "当前部署尚未启用图片处理。": "Image processing is not enabled for this deployment.",
+  "未能确认新会话 UUID，保留原绑定，请在桌面核对": "The new conversation UUID could not be confirmed. The previous binding was kept. Check the desktop.",
+  "任务不存在": "The task does not exist.",
+  "任务已结束": "The task has already finished.",
+  "用户已在图片准备阶段停止": "The user stopped the task while images were being prepared.",
+  "用户已在桌面提交前停止": "The user stopped the task before desktop submission.",
+  "新会话 ID 尚未确认，请在桌面核对是否已有消息提交": "The new conversation ID has not been confirmed. Check the desktop to see whether a message was submitted.",
+  "用户已请求停止": "The user requested a stop.",
+  "用户停止或已人工核对": "Stopped by the user or manually verified.",
+  "服务曾中断；需要核对桌面会话，任务不会自动重发": "The service was interrupted. Check the desktop conversation. The task will not be resent automatically.",
+  "发送时服务中断，未自动重发": "The service was interrupted during sending. The message was not resent automatically.",
+  "新建会话指令仅支持 QQ 私聊中单独发送 /new_session 或 /new_session 名称": "Send /new_session or /new_session followed by a name in a text-only QQ private message.",
+  "仅群聊支持回复抽样": "Reply sampling is supported only for group chats.",
+  "独立会话必须具有确定的会话 ID": "An independent session must have a confirmed conversation ID.",
+  "已保存的 QQ 会话 ID 发生变化，拒绝覆盖": "The saved QQ conversation ID changed. Overwriting was refused.",
+  "另一个 QQ 来源已使用该会话，拒绝串线": "Another QQ source already uses this conversation. Cross-session routing was refused.",
+  "仅私聊支持新建并替换会话": "Creating and replacing a conversation is supported only for private chats.",
+  "新会话尚未取得有效 UUID，保留原绑定": "The new conversation has no valid UUID yet. The previous binding was kept.",
+  "恢复已删除会话需要明确且有效的原会话绑定": "Recovering a deleted conversation requires an explicit, valid original binding.",
+  "会话恢复信息与当前 QQ 绑定不一致，未更改原绑定": "The recovery information does not match the current QQ binding. The original binding was not changed.",
+  "会话绑定已发生变化，拒绝覆盖": "The session binding has changed. Overwriting was refused.",
+  "新建后仍指向原会话，拒绝替换": "Creating a new conversation still led to the original one. Replacing the binding was refused.",
+  "群聊缺少群号": "The group chat is missing a group ID.",
+  "群号": "Group ID",
+  "回复概率（%）": "Reply probability (%)",
+  "冷却（秒）": "Cooldown (seconds)",
+  "允许的群号": "Allowed group ID",
+  "移除覆盖": "Remove override",
+  "回复概率": "Reply probability",
+  "冷却秒数": "Cooldown in seconds",
+  "群回复概率": "Group reply probability",
+  "群冷却秒数": "Group cooldown in seconds",
+  "群号必须是 5–20 位数字": "Group IDs must contain 5–20 digits",
+  "同一群号只能设置一次覆盖": "Each group can have only one override",
+  "跟随全局人设": "Use the global persona",
+  "不使用自定义人设（普通助手）": "No custom persona (standard assistant)",
+  "请选择库中人设": "Select a saved persona",
+  "已不存在的人设（保留选择）": "Persona no longer exists (selection retained)",
+  "跟随全局人设（当前为空，使用普通助手）": "Use the global persona (currently empty; standard assistant)",
+  "人设已不存在，请重新选择后再发送消息": "This persona no longer exists. Choose another before sending a message",
+  "所选人设已不存在，已保留选择和编辑内容，请重新选择。": "The selected persona no longer exists. Your selection and draft are retained; choose another persona.",
+  "已选：{name} · {count} 个会话正在使用。": "Selected: {name} · Used by {count} conversations.",
+  "已选：{name} · {count} 个会话正在使用。正在使用的人设不能删除。": "Selected: {name} · Used by {count} conversations. A persona in use cannot be deleted.",
+  "人设库 {count} / 100 个；选择后点击“载入编辑框”复制名称和内容。": "Persona library: {count} / 100. Select a persona and click “Load into editor” to copy its name and content.",
+  "所选人设不存在，请重新选择。": "The selected persona does not exist. Choose another persona.",
+  "已载入自定义人设编辑框。全局人设草稿保持不变。": "Loaded into the custom persona editor. The global persona draft is unchanged.",
+  "已复制到全局编辑框，尚未保存。": "Copied into the global editor; not saved yet.",
+  "全局人设有未保存的修改。": "The global persona has unsaved changes.",
+  "全局人设已保存，从下一轮生效。": "Global persona saved. It applies from the next turn.",
+  "已保存提交的全局人设；编辑框中的新修改尚未保存。": "The submitted global persona was saved; newer edits in the editor are still unsaved.",
+  "人设名称须为 1–60 字": "Persona names must contain 1–60 characters",
+  "人设库内容不能为空，且不能超过 20,000 字": "Saved persona content must not be empty or exceed 20,000 characters",
+  "人设名称已存在，请使用其他名称": "That persona name already exists. Use another name",
+  "所选人设已不存在，请重新选择": "The selected persona no longer exists. Choose another persona",
+  "人设库最多保存 100 个": "The persona library can hold up to 100 personas",
+  "正在保存人设…": "Saving persona…",
+  "服务未确认人设保存结果，请刷新后核对": "The server did not confirm that the persona was saved. Refresh and check",
+  "已更新人设：{name}。全局人设未自动改变。": "Updated persona: {name}. The global persona was not changed automatically.",
+  "已保存新人设：{name}。全局人设未自动改变。": "Saved new persona: {name}. The global persona was not changed automatically.",
+  "仍有会话使用此人设，请先修改这些会话的选择并保存。": "Some conversations still use this persona. Change and save their selections first.",
+  "删除人设“{name}”？全局编辑框与已保存的全局文本不会改变。": "Delete persona “{name}”? The global editor and saved global text will not change.",
+  "已取消删除人设。": "Persona deletion canceled.",
+  "正在删除人设…": "Deleting persona…",
+  "服务未确认删除结果，请刷新后核对": "The server did not confirm deletion. Refresh and check",
+  "已删除人设：{name}。编辑框内容保留。": "Deleted persona: {name}. The editor content is retained.",
+  "群聊 · {peer}": "Group · {peer}",
+  "私聊 · {peer}": "Private chat · {peer}",
+  "登录 QQ：{account}": "QQ account: {account}",
+  "桌面对话：{title}": "Desktop conversation: {title}",
+  "等待首次建立桌面对话": "Waiting for the first desktop conversation",
+  "正在保存…": "Saving…",
+  "保存会话人设": "Save conversation persona",
+  "当前已保存：{persona}": "Currently saved: {persona}",
+  "会话标识缺失，暂不能设置人设。": "The conversation ID is missing; its persona cannot be set yet.",
+  "当前选择尚未保存。": "Your current selection has not been saved.",
+  " 所选人设已不存在，请重新选择后再发送消息。": " The selected persona no longer exists. Choose another before sending a message.",
+  "当前选择尚未保存。 所选人设已不存在，请重新选择后再发送消息。": "Your current selection has not been saved. The selected persona no longer exists; choose another before sending a message.",
+  "会话专属人设": "Conversation persona",
+  "收到符合条件的 QQ 消息后，会在这里显示独立会话。": "Separate conversations will appear here after an eligible QQ message is received.",
+  "所选人设已不存在，请重新选择后再保存。": "The selected persona no longer exists. Choose another before saving.",
+  "服务未确认会话人设，请刷新后核对": "The server did not confirm the conversation persona. Refresh and check",
+  "已保存，从下一轮生效。": "Saved. Applies from the next task.",
+  "{label}（当前不可用）": "{label} (currently unavailable)",
+  "{label}（保留值，尚未验证）": "{label} (retained; not yet verified)",
+  "跟随桌面（不指定模型）": "Follow desktop (no model override)",
+  "使用该模型的桌面默认等级": "Use this model’s desktop default level",
+  "跟随桌面": "Follow desktop",
+  "读取时桌面选择：{label}": "Desktop selection when read: {label}",
+  "不指定模型时，保留桌面当前模型与思考等级。": "Without a specified model, the desktop’s current model and reasoning level are retained.",
+  "此模型保留在输入中，但尚未在当前目录中验证。请读取可用选项或明确选择跟随桌面。": "This model is retained in your selection but has not been verified against the current options. Read the available options or explicitly choose the desktop selection.",
+  "所选模型当前不可用，请选择其他模型或跟随桌面。": "The selected model is currently unavailable. Choose another model or the desktop selection.",
+  "保留的思考等级不适用于当前模型，请重新选择等级或该模型默认值。": "The retained reasoning level is not available for this model. Choose a level or the model’s default.",
+  "此模型没有单独的思考等级选项。": "This model has no separate reasoning-level option.",
+  "本次读取到的模型默认等级：{level}": "Model default level found: {level}",
+  "未能识别该模型的默认等级，请明确选择可用等级。": "The model’s default level could not be identified. Select an available level explicitly.",
+  "运行窗口已改变，请重新读取可用选项。保留的设置尚未验证。": "The desktop window changed. Read the available options again; the retained settings are not yet verified.",
+  "正在读取桌面模型菜单，请保持窗口空闲…": "Reading the desktop model menu. Keep the window idle…",
+  "运行窗口已改变，请重新读取": "The desktop window changed. Read the options again",
+  "运行窗口或调试地址已改变，请重新读取可用选项。保留的设置尚未验证。": "The desktop window or debugging endpoints changed. Read the available options again; retained settings are not yet verified.",
+  "运行窗口或调试地址已改变，请重新读取": "The desktop window or debugging endpoints changed. Read the options again.",
+  "请先配置 Antigravity 调试地址": "Configure an Antigravity debugging endpoint first.",
+  "桌面返回的模型选项格式无效": "The desktop returned model options in an invalid format",
+  "可用选项已读取。选择并保存后，从下一轮任务开始使用。": "Available options loaded. Select and save them to apply from the next task.",
+  "请先从桌面读取并选择当前可用的模型；保留值不会自动清空": "Read and select an available desktop model first; retained values will not be cleared automatically",
+  "请为所选模型选择可用的思考等级": "Select an available reasoning level for this model",
+  "未能识别该模型默认等级，请明确选择思考等级": "The model’s default level could not be identified. Select a reasoning level explicitly",
+  "未知": "Unknown",
+  "已保存：自动清理{state}，保留 {days} 天。{draft}": "Saved: automatic cleanup {state}; retain for {days} days.{draft}",
+  "开启": "on",
+  "关闭": "off",
+  " 当前修改尚未保存。": " Your current changes have not been saved.",
+  "图片保留天数必须为 1–3650 的整数": "Image retention must be an integer from 1 to 3650 days",
+  " · 隔离 QQ 分项统计尚未提供": " · Isolated QQ details are not yet available",
+  " · 桥接归档 {bridge} · 隔离 QQ 原始图片 {qq}（{files} 个文件，保护 {protected} 个）": " · Bridge archives {bridge} · Isolated QQ original images {qq} ({files} files; {protected} protected)",
+  "总占用 {bytes} · {files} 个文件{qqDetails} · {tasks} 个有缓存的桥接任务 · {protected} 个受保护任务 · {unmanaged} 个其他目录 · {skipped} 个跳过目录{running}": "Total {bytes} · {files} files{qqDetails} · {tasks} bridge tasks with cached images · {protected} protected tasks · {unmanaged} other directories · {skipped} skipped directories{running}",
+  " · 正在清理…": " · Cleaning up…",
+  "上次{mode}清理：{date}，清理 {tasks} 个桥接任务及 {qqFiles} 个隔离 QQ 原始图片文件，共删除 {files} 个文件，释放 {bytes}，跳过 {skippedTasks} 个任务及 {skippedQqFiles} 个 QQ 文件，错误 {errors} 项。": "Last {mode} cleanup: {date}. Cleaned {tasks} bridge tasks and {qqFiles} isolated QQ image files; deleted {files} files and freed {bytes}. Skipped {skippedTasks} tasks and {skippedQqFiles} QQ files; {errors} errors.",
+  "自动": "automatic",
+  "手动": "manual",
+  "尚无清理记录。": "No cleanup history yet.",
+  "图片缓存统计格式无效": "The image-cache statistics have an invalid format",
+  "图片清理设置已保存": "Image-cleanup settings saved",
+  "正在预览可清理图片…": "Previewing images eligible for cleanup…",
+  "清理预览格式无效": "The cleanup preview has an invalid format",
+  "没有符合条件的可清理图片；受保护任务 {count} 个。": "No images are eligible for cleanup; {count} tasks are protected.",
+  "清理过期图片（已保存保留天数：{days} 天）": "Clean up expired images (saved retention: {days} days)",
+  "清空可清理缓存": "Clear eligible cache",
+  "{scope}？\n桥接图片归档：{tasks} 个任务，{bridgeFiles} 个文件。\n隔离 QQ 原始图片：{qqFiles} 个文件。\n共删除 {files} 个文件，占用 {bytes}。\n受保护任务 {protected} 个将跳过；最近 1 小时及未结束任务引用的 QQ 原始图片也会保留。清理后相关图片无法再预览；任务文字、日常 QQ、数据库、登录数据与二维码保留。": "{scope}?\nBridge image archives: {tasks} tasks, {bridgeFiles} files.\nIsolated QQ original images: {qqFiles} files.\nDelete {files} files totaling {bytes}.\nSkip {protected} protected tasks. QQ original images from the past hour and those referenced by unfinished tasks will also be retained. Cleaned images will no longer be available for preview. Task text, your regular QQ installation, databases, login data, and QR codes are retained.",
+  "已取消清理，未删除图片。": "Cleanup canceled. No images were deleted.",
+  "正在清理，请稍候…": "Cleaning up. Please wait…",
+  "清理完成：清理 {tasks} 个桥接任务及 {qqFiles} 个隔离 QQ 原始图片文件，共删除 {files} 个文件，释放 {bytes}。{errors}": "Cleanup complete: cleaned {tasks} bridge tasks and {qqFiles} isolated QQ image files; deleted {files} files and freed {bytes}.{errors}",
+  " 有 {count} 项失败，请刷新统计后核对。": " {count} items failed. Refresh the statistics and check.",
+  "排队": "Queued",
+  "执行中": "Running",
+  "等待确认": "Awaiting confirmation",
+  "完成": "Completed",
+  "失败": "Failed",
+  "待核对": "Needs review",
+  "已停止／已处理": "Stopped / handled",
+  "sending": "Sending",
+  "uncertain": "Delivery unconfirmed",
+  "{date} · 北京时间 · {mode} · 第 {page} / {pages} 页 · 共 {total} 条{state}": "{date} · Beijing time · {mode} · Page {page} / {pages} · {total} tasks{state}",
+  "{date} · 北京时间 · {mode} · 第 {page} 页{state}": "{date} · Beijing time · {mode} · Page {page}{state}",
+  "跟随今天": "Follow today",
+  "固定日期": "Fixed date",
+  " · 正在查询…": " · Loading…",
+  " · 查询失败": " · Query failed",
+  "请选择 2000–9999 年的有效日期": "Select a valid date between the years 2000 and 9999",
+  "任务查询返回格式无效": "The task query returned an invalid format",
+  "输入图片 {count} 张": "Input images: {count}",
+  "生成图片 {count} 张": "Generated images: {count}",
+  "图片尚未完成下载或校验，暂不能预览。": "These images have not finished downloading or verification and cannot be previewed yet.",
+  "取消加载": "Cancel loading",
+  "重试查看图片": "Retry image preview",
+  "收起图片": "Hide images",
+  "查看图片": "View images",
+  "正在加载已验证图片…": "Loading verified images…",
+  "图片读取失败": "Could not read the image",
+  "图片类型或大小与归档信息不一致": "The image type or size does not match its archive metadata",
+  "{date}（北京时间） · {id} · {source} · {status}": "{date} (Beijing time) · {id} · {source} · {status}",
+  "回复": "Reply",
+  "QQ 回传状态：{status} {error}": "QQ delivery status: {status} {error}",
+  "已核对桌面，标记已处理": "Desktop checked; mark as handled",
+  "停止任务": "Stop task",
+  "正在加载所选日期的任务…": "Loading tasks for the selected date…",
+  "任务未加载，请重试查询。": "Tasks were not loaded. Retry the query.",
+  "此页暂无任务，请返回上一页。": "No tasks on this page. Return to the previous page.",
+  "该日暂无任务。": "No tasks for this date.",
+  "请选择日期查询任务。": "Select a date to query tasks.",
+  "桥接已启用": "Bridge enabled",
+  "桥接已暂停": "Bridge paused",
+  "QQ 已连接": "QQ connected",
+  "QQ 未连接": "QQ disconnected",
+  "待核对任务 {count}": "Tasks needing review: {count}",
+  "已保存：发送私聊排队提示": "Saved: send private-chat queue acknowledgments",
+  "已保存：不发送私聊排队提示": "Saved: do not send private-chat queue acknowledgments",
+  "已保存：{model} · {level}": "Saved: {model} · {level}",
+  "该模型的桌面默认等级": "This model’s desktop default level",
+  "已保存：跟随桌面": "Saved: use the desktop selection",
+  "运行窗口：{window} · 本地联调会话：{conversation}": "Desktop window: {window} · Local test conversation: {conversation}",
+  "QQ 桥接自动选择运行窗口；尚未选择本地联调会话": "QQ bridging selects a desktop window automatically; no local test conversation is selected",
+  "暂停桥接": "Pause bridge",
+  "启用桥接": "Enable bridge",
+  "操作完成": "Done",
+  "正在退出 QQ…": "Signing out of QQ…",
+  "退出 QQ 登录": "Log out of QQ",
+  "当前接入端不支持在此页面退出，请在接入端自身界面操作。": "This adapter does not support signing out from this page. Use the adapter’s own interface.",
+  "请先处理所有排队、运行和待核对任务。": "Handle all queued, running, and unreviewed tasks first.",
+  "正在退出 QQ 登录，请稍候…": "Signing out of QQ. Please wait…",
+  "QQ 已退出，请刷新二维码重新登录；桥接已暂停。": "QQ is signed out and the bridge is paused. Refresh the QR code to sign in again.",
+  "QQ 已连接，无需扫码。": "QQ is connected; no QR scan is needed.",
+  "QQ 未连接；如登录已失效，可显示或刷新二维码。": "QQ is disconnected. If the login expired, show or refresh the QR code.",
+  "当前接入端不支持在此页面退出": "This adapter does not support signing out from this page",
+  "请先处理所有未完成任务，再退出 QQ 登录": "Handle all unfinished tasks before signing out of QQ",
+  "退出接口未确认成功，请检查 QQ 接入端状态": "Sign-out was not confirmed. Check the QQ adapter status",
+  "QQ 已退出，桥接已暂停。": "QQ is signed out and the bridge is paused.",
+  "正在刷新…": "Refreshing…",
+  "正在加载二维码…": "Loading QR code…",
+  "刷新接口未确认成功，请稍后重试": "Refresh was not confirmed. Try again later",
+  "请用手机 QQ 扫描；失效时点击刷新。": "Scan with QQ on your phone. Refresh if the code expires.",
+  "未找到桌面调试窗口，请使用带调试端口的启动脚本": "No desktop debugging window was found. Use the startup script that enables the debugging port",
+  "请先扫描并选择窗口": "Scan and select a window first",
+  "{title}\n{state}{draft}{error}": "{title}\n{state}{draft}{error}",
+  "未知会话": "Unknown conversation",
+  "生成中": "Generating",
+  "空闲": "Idle",
+  " · 有未发送草稿": " · Unsent draft present",
+  "任务记录已刷新": "Task history refreshed",
+  "界面语言": "Language",
+  "本机管理": "Local dashboard",
+  "每个 QQ 私聊、每个群保留独立对话。选择功能入口，管理连接、回复和任务记录。": "Each QQ private chat and group has its own conversation. Choose a section to manage connections, replies and task history.",
+  "功能导航": "Navigation",
+  "任务记录": "Task history",
+  "QQ 登录": "QQ login",
+  "桌面与桥接": "Desktop & bridge",
+  "访问与连接": "Access & connections",
+  "人设管理": "Personas",
+  "群聊固定为聊天与公网资料查询模式，支持理解 QQ 附图；本机文件、命令、浏览器操作、下载、MCP、子代理和定时任务均禁用。群内不可使用 /appr、/approval 或 /deny，私聊保持原有能力。": "Groups are limited to chat, understanding attached QQ images, and public web research. Local files, commands, browser actions, downloads, MCP, subagents and scheduled tasks are disabled. /appr, /approval and /deny are unavailable in groups. Private chats keep their existing capabilities.",
+  "群回复策略": "Group reply rules",
+  "模型与思考": "Model & reasoning",
+  "普通文件的输入归档和生成文件也在 data/media 内，清理会一并删除，请先另存需要保留的文件。": "Received and generated file archives are also stored in data/media and included in cleanup. Save any files you want to keep first.",
+  "收到文件": "Received file",
+  "生成文件": "Generated file",
+  "{label} · {name} · {bytes}": "{label} · {name} · {bytes}",
+  "保存对话模型": "Save conversation model",
+  "对话模型与思考等级": "Conversation model and thinking level",
+  "对话 {number} 的模型": "Model for conversation {number}",
+  "对话 {number} 的思考等级": "Thinking level for conversation {number}",
+  "可先在“模型与思考”读取选项，或在此私聊发送 /model。": "Load options under Model and thinking, or send /model in this private chat.",
+  "跟随全局模型设置": "Use global model settings",
+  "当前已保存：{settings}": "Saved: {settings}",
+  "服务未确认对话模型，请刷新后核对": "The server did not confirm the model settings. Refresh to check.",
+  "处理中显示“对方正在输入…”": "Show the QQ typing indicator while processing",
+  "默认开启。私聊任务开始处理时显示 QQ 原生输入状态，处理期间自动续期，结束、停止或等待你回答时关闭。显示效果取决于手机 QQ 和接入端支持。": "Enabled by default. Shows and refreshes the native QQ typing indicator while processing a private task. Clears it when finished, stopped, or waiting for your input. Display depends on your QQ client and adapter.",
+  "文字排队提示默认关闭，可按需开启。": "Text queue acknowledgements are off by default and can be enabled when needed.",
+  "保存输入状态设置": "Save typing indicator",
+  "已保存：显示私聊输入状态": "Saved: private typing indicator on",
+  "已保存：不显示私聊输入状态": "Saved: private typing indicator off",
+  "消息提示": "Message notifications",
+  "连续私聊消息合并": "Combine consecutive private messages",
+  "等待最后一条消息的时间": "Wait after the last message",
+  "1.5 秒": "1.5 seconds",
+  "2 秒": "2 seconds",
+  "2.5 秒": "2.5 seconds",
+  "3 秒": "3 seconds",
+  "3.5 秒": "3.5 seconds",
+  "4 秒": "4 seconds",
+  "4.5 秒": "4.5 seconds",
+  "5 秒": "5 seconds",
+  "5.5 秒": "5.5 seconds",
+  "6 秒": "6 seconds",
+  "私聊合并时间须选择关闭，或 1.5–6 秒（间隔 0.5 秒）": "Choose off or 1.5–6 seconds in 0.5-second increments for private message merging.",
+  "在等待时间内，同一私聊连续发送的文字和图片会合为一轮。每收到一条新消息就重新计时，合计最多 4 张图片。引用消息单独处理。": "Text and images from the same private chat go into one turn. Each new message restarts the timer. Each turn holds up to 4 images. Quoted messages are handled separately.",
+  "保存合并设置": "Save merge settings",
+  "已保存：关闭私聊合并": "Saved: private message merging is off",
+  "已保存：最后一条私聊消息后等待 {seconds} 秒": "Saved: wait {seconds} seconds after the last private message",
+  "独立 QQ 会话": "QQ conversations",
+  "图片缓存": "Image cache",
+  "本地联调": "Local testing",
+  "使用接收消息的 QQ 账号扫码。已连接时无需再次扫码；回复范围由“访问与连接”中的白名单和群策略控制。": "Scan with the QQ account that will receive messages. No scan is needed while connected. Allowlists in Access & connections and group reply rules determine which messages receive replies.",
+  "点击“显示二维码”加载。": "Click Show QR code to load it.",
+  "显示二维码": "Show QR code",
+  "刷新失效二维码": "Refresh expired QR code",
+  "退出后需重新扫码登录；有未完成任务时请先处理。退出操作会暂停桥接，重新登录后需手动启用。": "After logout, scan again to sign in. Resolve unfinished tasks first. Logging out pauses the bridge; enable it manually after signing in again.",
+  "私聊与控制者 QQ 白名单": "Private chat and controller QQ allowlist",
+  "多个 QQ 号用英文逗号（,）分隔，例如：123456789,987654321。也支持中文逗号（，）或空格。": "Separate QQ IDs with commas (,), e.g. 123456789,987654321. Chinese commas (，) and spaces are also supported.",
+  "允许的群号（留空仅私聊）": "Allowed group IDs (leave blank for private chats only)",
+  "多个群号用英文逗号（,）分隔，例如：123456789,987654321。也支持中文逗号（，）或空格；留空仅接收私聊。": "Separate group IDs with commas (,), e.g. 123456789,987654321. Chinese commas (，) and spaces are also supported. Leave blank for private chats only.",
+  "Antigravity 调试地址": "Antigravity debugging endpoints",
+  "保存访问设置": "Save access settings",
+  "私聊仅响应白名单用户。允许的群中，所有成员均可聊天；群内 /status、/stop、/help 均需 @ 机器人。/stop 仅限白名单控制者停止当前 QQ 会话的任务。": "Only allowlisted users receive private replies. All members of allowed groups may chat. In groups, /status, /stop and /help require an @ mention of the bot. Only allowlisted controllers can use /stop to stop a task in the current QQ conversation.",
+  "请使用带调试端口的启动脚本打开 Antigravity，并保持桌面空闲、无草稿。QQ 桥接无需手动选择即可运行：未选择时，从已配置的 CDP 地址自动发现支持的窗口，优先使用该 QQ 会话已有的窗口。没有可用窗口或无法唯一确定时会提示处理，不会任意选择。也可手动指定运行窗口，并记录本地联调会话：先在桌面打开现有聊天，再扫描选择；已手动选择时使用该窗口。选择会暂停桥接，解除选择不会暂停桥接。": "Start Antigravity with the script that enables its debugging port, and keep the desktop idle with no draft. QQ bridging runs without manual selection: when no window is selected, it discovers supported windows at the configured CDP endpoints and prefers the window already used by that QQ conversation. If none is available or a unique window cannot be identified, it asks you to resolve the issue instead of picking arbitrarily. You can also specify a window and local test conversation manually: open an existing chat, then scan and select it. A manually selected window takes priority. Selecting pauses the bridge; clearing the selection does not.",
+  "扫描桌面窗口": "Scan desktop windows",
+  "请先扫描": "Scan for windows first",
+  "选择当前窗口": "Select current window",
+  "解除窗口选择": "Clear window selection",
+  "检查桌面状态": "Inspect desktop status",
+  "收到消息后发送排队提示": "Send a queue acknowledgement when a message arrives",
+  "仅控制私聊中的“已收到，任务…已排队”确认。开启后，正式结果全部回传成功且提示发出未满 2 分钟时，会自动尝试撤回对应提示；失败、超时或送达未确认时保留。关闭后，正常回复结果和异常提示仍保留；群聊始终不发送这类提示。保存后立即用于后续消息。": "Controls private-chat queue acknowledgments only. When enabled, a notice is recalled after all final results are acknowledged, within 2 minutes of sending it. Failed, expired or unconfirmed deliveries keep the notice. Normal replies and errors remain; groups do not send these notices. Changes apply to new messages.",
+  "保存消息提示": "Save notifications",
+  "人设库": "Persona library",
+  "人设名称（1–60 字）": "Persona name (1–60 characters)",
+  "载入编辑框": "Load into editor",
+  "全局人设": "Global persona",
+  "全局人设内容": "Global persona content",
+  "最多 20,000 字，可留空。用于跟随全局的 QQ 会话和本地联调；这里只保存全局人设。": "Up to 20,000 characters; may be left blank. Used by QQ conversations following the global setting and by local tests. This section saves only the global persona.",
+  "自定义人设库": "Custom persona library",
+  "自定义人设内容": "Custom persona content",
+  "最多保存 100 个人设，名称不能重复；每个人设内容不能为空，最多 20,000 字。选择后点击“载入编辑框”仅载入此处，不会覆盖全局人设草稿。": "Save up to 100 personas with unique names and nonempty content of up to 20,000 characters each. Select an entry and click “Load into editor” to load it here without replacing the global persona draft.",
+  "复制到全局编辑框": "Copy to global editor",
+  "保存为新人设": "Save as new persona",
+  "更新所选人设": "Update selected persona",
+  "删除人设": "Delete persona",
+  "保存或更新库中人设仅影响选用它的会话，从下一轮生效。复制到全局编辑框后，还需点击“保存全局人设”；全局保存独立文本副本，后续库中修改不会自动同步。": "Library changes apply to conversations using that persona from the next turn. After copying into the global editor, click “Save global persona” to save an independent copy. Later library changes will not automatically update it.",
+  "保存全局人设": "Save global persona",
+  "未被 @ 时的回复概率（0–100%）": "Reply probability without an @ mention (0–100%)",
+  "同一群的主动回复冷却（秒）": "Cooldown for unsolicited replies in the same group (seconds)",
+  "默认概率 0%，冷却 60 秒。群内 @ 机器人时必回，不受概率和冷却限制；群白名单、自消息与附件过滤仍然生效。同群已有排队、执行或发送中的任务时，未 @ 的消息直接略过，@ 消息仍会排队。": "Defaults: 0% probability and a 60-second cooldown. Mentions always receive a reply regardless of probability or cooldown; group allowlists and self-message and attachment filters still apply. While a task for the same group is queued, running or sending, messages without a mention are skipped; mentions still enter the queue.",
+  "按群覆盖": "Per-group overrides",
+  "覆盖指定群的概率和冷却；只有访问设置中允许的群才会生效。留空则使用全局策略。": "Override probability and cooldown for specific groups. Only groups allowed in access settings are eligible. Leave empty to use the global rules.",
+  "添加群策略": "Add group override",
+  "保存群策略": "Save group rules",
+  "默认模型与思考等级": "Default model & reasoning level",
+  "模型选项从手动所选窗口读取；未选择时，会从已配置的 CDP 地址自动确定可用窗口。请先配置调试地址、暂停桥接，处理完排队、运行和待核对任务，并让桌面保持空闲；读取时会短暂打开并关闭模型菜单。": "Model options are read from the manually selected window, or from an available window found automatically at the configured CDP endpoints. Configure a debugging endpoint, pause the bridge, resolve queued, running and review-needed tasks, and leave the desktop idle first. Reading briefly opens and closes the model menu.",
+  "从桌面读取可用选项": "Read available options from desktop",
+  "尚未读取。已保存的设置会保留，不会自动改成跟随桌面。": "Options have not been read. Saved settings are kept and will not automatically switch to following the desktop.",
+  "默认模型": "Default model",
+  "思考等级": "Reasoning level",
+  "保存模型设置": "Save model settings",
+  "保存只影响下一轮任务，包括本地联调；不会中断当前回复。指定模型但不指定等级时，使用桌面记录的该模型默认等级。选项不可用时会明确报错，不会自动换成其他模型。": "Changes apply from the next task, including local tests, without interrupting the current reply. If a model is selected without a reasoning level, its saved desktop default is used. Unavailable options cause an error instead of silently switching models.",
+  "历史对话": "Conversation history",
+  "项目：{name}": "Project: {name}",
+  "当前": "Current",
+  "已不存在": "Unavailable",
+  "正在读取对话列表…": "Loading conversations…",
+  "对话列表刷新失败，请稍后重试。": "Could not refresh conversations. Try again shortly.",
+  "此私聊尚未建立对话。": "This private chat has no conversations yet.",
+  "部分实时标题未能读取，显示已保存的名称。": "Some live titles are unavailable. Showing saved names.",
+  "私聊发送 /show 查看对话标题和项目名称，/switch 1 切换对话，/rename 1 新名称 修改标题。发送 /project 查看项目，/project 1 在项目中新建对话。": "In a private chat, send /show to list conversation titles and project names, /switch 1 to switch, or /rename 1 New name to rename. Send /project to list projects and /project 1 to create a conversation in a project.",
+  "同一账号下，每个私聊用户、每个群使用各自的 Antigravity 对话；不同 QQ 账号也彼此隔离。每个会话可跟随全局、使用普通助手或选用库中人设，保存后从下一轮生效。白名单用户可在私聊中单独发送 /new_session 新建对话，也可发送 /new_session 周末计划 指定名称。桥接须启用，待核对任务须先处理；命令与消息统一排队，前面的任务完成后，会自动发送简短初始化消息并进行一次模型调用，确认新会话 UUID 后才切换当前私聊绑定。切换成功后的消息使用新会话，旧对话和该私聊的人设选择保留。若在 Antigravity 删除了已绑定对话，下一条 QQ 消息可在明确确认旧会话不存在后自动重建，保留人设选择；被删除的旧上下文无法恢复。": "Each private chat and group has its own Antigravity conversation, with separate mappings for different QQ accounts. A conversation can follow the global persona, use the ordinary assistant, or use a library persona; changes apply from the next turn. Allowlisted users can send /new_session in a private chat or use /new_session Weekend plans to name the new conversation. Enable the bridge and resolve review-needed tasks first. The command joins the normal queue, then sends a short initialization message with one model call. The private-chat mapping switches only after the new UUID is confirmed. Subsequent messages use the new conversation; the old conversation and the selected persona are kept. If you delete a bound conversation in Antigravity, the next QQ message can recreate it after the old conversation is explicitly confirmed missing. The persona selection is kept; deleted context cannot be recovered.",
+  "本地联调仍需先在“桌面与桥接”手动选择一个现有会话，并启用桥接。测试消息发送到该会话，结果显示在任务记录，不发送到 QQ。QQ 消息自动选择运行窗口，不需要先配置本地联调。": "Local testing still requires selecting an existing conversation manually under Desktop & bridge and enabling the bridge. Test messages go to that conversation; results appear in task history and are not sent to QQ. QQ messages select their run window automatically and do not require local testing to be configured first.",
+  "发送测试消息": "Send test message",
+  "清理桥接的": "Clean the bridge's",
+  "图片归档及本项目隔离 QQ 的原始图片缓存，不涉及日常 QQ、数据库、登录数据或二维码。清理后相关任务的图片预览将不可用；任务文字和记录保留。": "image archives and this project's isolated QQ image cache. Your regular QQ, databases, login data and QR codes are excluded. Affected image previews will become unavailable; task text and records are kept.",
+  "自动清理过期图片": "Automatically remove expired images",
+  "图片保留天数（1–3650 天）": "Image retention (1–3650 days)",
+  "保存清理设置": "Save cleanup settings",
+  "尚未读取统计。": "Statistics have not been loaded.",
+  "刷新统计": "Refresh statistics",
+  "清理过期图片": "Remove expired images",
+  "手动清理先预览并确认；“清理过期图片”使用已保存的保留天数。两种清理均跳过受保护任务及不受管理的目录；隔离 QQ 最近 1 小时的原始图片、未结束任务引用的文件也会保留。": "Manual cleanup requires a preview and confirmation. Remove expired images uses the saved retention period. Both modes skip protected tasks and unmanaged directories. Isolated QQ originals from the last hour and files referenced by unfinished tasks are also kept.",
+  "刷新": "Refresh",
+  "任务日期（北京时间）": "Task date (Beijing time)",
+  "查询日期": "View date",
+  "今天": "Today",
+  "默认跟随北京时间今天；查询日期后固定查看该日，点击“今天”恢复自动跨日。每页 50 条，按任务创建时间归属日期。未完成任务可能在其他日期，全局操作保护不受当前查询影响。": "Follows today in Beijing time by default. Selecting a date keeps that day fixed; Today resumes automatic rollover. Each page shows 50 tasks, grouped by creation date. Unfinished tasks on other dates still restrict global actions.",
+  "上一页": "Previous",
+  "下一页": "Next",
+  "“待核对”表示消息可能已经提交，不会自动重发。先检查桌面是否仍在执行，再标记已处理。图片按需查看，仅显示已校验的本机归档；预览不会再次发送 QQ 消息。": "Needs review means the message may already have been submitted and will not be retried automatically. Check whether the desktop is still running before marking it resolved. Image previews load verified local archives on demand and do not resend QQ messages.",
+  "QQ 登录二维码": "QQ login QR code",
+  "例如：123456789,987654321": "Example: 123456789,987654321",
+  "桌面窗口": "Desktop window",
+  "例如：简洁助手": "Example: Concise assistant",
+  "例如：你是一位简洁、友善的助手。请用中文回答。": "Example: You are a concise, friendly assistant. Please reply in Chinese.",
+  "例如：请只回复“桥接正常”，不要使用工具。": "Example: Reply only with \"Bridge OK\". Do not use tools."
+};
+  const patterns = ([
+  {
+    "source": "^Error: ([^\\n]+)(\\n[\\s\\S]*)?$",
+    "replacement": "Error: $1$2",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^读取失败：([\\s\\S]*)。已保留当前输入和保存值。$",
+    "replacement": "Could not read the options: $1. Current inputs and saved values are retained.",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^查询 (\\d{4}-\\d{2}-\\d{2}) 的任务失败：([\\s\\S]*)。请重新查询。$",
+    "replacement": "Could not query tasks for $1: $2. Retry the query.",
+    "errorGroups": [
+      2
+    ]
+  },
+  {
+    "source": "^人设已保存，但状态刷新失败：([\\s\\S]*)$",
+    "replacement": "The persona was saved, but the status could not be refreshed: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^人设已删除，但状态刷新失败：([\\s\\S]*)$",
+    "replacement": "The persona was deleted, but the status could not be refreshed: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^会话人设已保存，但状态刷新失败：([\\s\\S]*)$",
+    "replacement": "The conversation persona was saved, but the status could not be refreshed: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^保存失败：([\\s\\S]*)$",
+    "replacement": "Could not save: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^删除失败：([\\s\\S]*)$",
+    "replacement": "Could not delete: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^统计读取失败：([\\s\\S]*)$",
+    "replacement": "Could not read the statistics: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^设置已保存，但状态刷新失败：([\\s\\S]*)$",
+    "replacement": "Settings were saved, but the status could not be refreshed: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^清理已完成，但任务状态刷新失败：([\\s\\S]*)$",
+    "replacement": "Cleanup finished, but the task status could not be refreshed: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^清理未确认完成：([\\s\\S]*)$",
+    "replacement": "Cleanup was not confirmed as complete: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^图片加载失败：([\\s\\S]*)$",
+    "replacement": "Could not load the image: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^已确认退出，但管理页状态刷新失败：([\\s\\S]*)$",
+    "replacement": "Sign-out was confirmed, but the dashboard status could not be refreshed: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^退出失败：([\\s\\S]*)$",
+    "replacement": "Could not sign out: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^二维码加载失败：([\\s\\S]*)$",
+    "replacement": "Could not load the QR code: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^回复概率必须为 0–(\\d+) 的数字$",
+    "replacement": "Reply probability must be a number from 0 to $1"
+  },
+  {
+    "source": "^冷却秒数必须为 0–(\\d+) 的数字$",
+    "replacement": "Cooldown must be a number from 0 to $1 seconds"
+  },
+  {
+    "source": "^群回复概率必须为 0–(\\d+) 的数字$",
+    "replacement": "Group reply probability must be a number from 0 to $1"
+  },
+  {
+    "source": "^群冷却秒数必须为 0–(\\d+) 的数字$",
+    "replacement": "Group cooldown must be a number from 0 to $1 seconds"
+  },
+  {
+    "source": "^会话专属人设：(\\d+)$",
+    "replacement": "Conversation persona: $1"
+  },
+  {
+    "source": "^输入图片 (\\d+)$",
+    "replacement": "Input image $1"
+  },
+  {
+    "source": "^生成图片 (\\d+)$",
+    "replacement": "Generated image $1"
+  },
+  {
+    "source": "^CDP 请求超时：([^\\r\\n]+)$",
+    "replacement": "CDP request timed out: $1"
+  },
+  {
+    "source": "^CDP 发现失败：HTTP ([0-9]{3})$",
+    "replacement": "CDP discovery failed: HTTP $1"
+  },
+  {
+    "source": "^桌面模型列表中找不到：([^\\r\\n]+)$",
+    "replacement": "Model not found in the desktop list: $1"
+  },
+  {
+    "source": "^桌面模型当前不可用：([^\\r\\n]+)$",
+    "replacement": "The desktop model is currently unavailable: $1"
+  },
+  {
+    "source": "^指定模型不在桌面可用列表中：([^\\r\\n]+)$",
+    "replacement": "The specified model is not in the desktop's available list: $1"
+  },
+  {
+    "source": "^该模型不支持或无法选择思考等级：([^\\r\\n]+)$",
+    "replacement": "This model does not support or cannot select the thinking level: $1"
+  },
+  {
+    "source": "^桌面存在错误提示：([\\s\\S]*)$",
+    "replacement": "The desktop is showing an error: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^退出 QQ 登录未能完成：([\\s\\S]*?)。桥接已暂停，请核对 QQ 状态后再操作$",
+    "replacement": "QQ sign-out could not be completed: $1. The bridge is paused. Check QQ's status before continuing.",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^退出 QQ 登录未能完成：([\\s\\S]*)$",
+    "replacement": "QQ sign-out could not be completed: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^无法确认桌面任务已停止：([\\s\\S]*)$",
+    "replacement": "The desktop task could not be confirmed as stopped: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^图片回传失败：([\\s\\S]*)$",
+    "replacement": "Sending images back failed: $1",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^([\\s\\S]+) 发送结果可能不确定，请查看桌面；未自动重发。$",
+    "replacement": "$1 The send result may be uncertain. Check the desktop; the message was not resent automatically.",
+    "errorGroups": [
+      1
+    ]
+  },
+  {
+    "source": "^([\\s\\S]+) 可能已填入草稿或附件，请检查桌面输入框；未自动重发。$",
+    "replacement": "$1 A draft or attachments may have been entered. Check the desktop input; the message was not resent automatically.",
+    "errorGroups": [
+      1
+    ]
+  }
+]).map(item => ({ ...item, regex: new RegExp(item.source) }));
+  const textRecords = new WeakMap(), attributeRecords = new WeakMap();
+  function translate(source, values, depth = 0) {
+    source = String(source ?? '');
+    let result = source;
+    if (language === 'en') {
+      if (Object.hasOwn(translations, source)) result = translations[source];
+      else {
+        const trimmed = source.trim();
+        if (trimmed && Object.hasOwn(translations, trimmed)) result = source.replace(trimmed, () => translations[trimmed]);
+        else for (const entry of patterns) {
+          const match = entry.regex.exec(source);
+          if (!match) continue;
+          result = entry.replacement.replace(/\$(\d+)/g, (_, number) => {
+            const index = Number(number), value = match[index] ?? '';
+            return depth < 5 && entry.errorGroups?.includes(index) ? translate(value, undefined, depth + 1) : value;
+          });
+          break;
+        }
+      }
+    }
+    if (values) result = result.replace(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g, (whole, key) => Object.hasOwn(values, key) ? String(typeof values[key] === 'function' ? values[key]() : values[key]) : whole);
+    return result;
+  }
+  function text(node, source, values) {
+    // A registered element owns its whole text, superseding any initial static leaves.
+    const descendants = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    while (descendants.nextNode()) textRecords.delete(descendants.currentNode);
+    const translated = translate(source, values);
+    textRecords.set(node, { source, values, rendered: translated });
+    if (node.textContent !== translated) node.textContent = translated;
+    return node;
+  }
+  function attribute(node, name, source, values) {
+    let entries = attributeRecords.get(node);
+    if (!entries) attributeRecords.set(node, entries = new Map());
+    const translated = translate(source, values);
+    entries.set(name, { source, values, rendered: translated });
+    node.setAttribute(name, translated);
+    return node;
+  }
+  function element(tag, source, cls, values) {
+    const node = document.createElement(tag);
+    text(node, source, values);
+    if (cls) node.className = cls;
+    return node;
+  }
+  function setLanguage(next, remember = true) {
+    language = next === 'en' ? 'en' : 'zh-CN';
+    document.documentElement.lang = language;
+    const select = document.getElementById('ui-language');
+    if (select) select.value = language;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode, record = textRecords.get(node);
+      if (record && node.textContent === record.rendered) {
+        const value = translate(record.source, record.values);
+        if (node.textContent !== value) node.textContent = value;
+        record.rendered = value;
+      } else if (record) textRecords.delete(node);
+      const entries = attributeRecords.get(node);
+      if (entries) for (const [name, record] of entries) {
+        if (node.getAttribute(name) !== record.rendered) { entries.delete(name); continue; }
+        record.rendered = translate(record.source, record.values);
+        node.setAttribute(name, record.rendered);
+      }
+    }
+    if (remember) try { localStorage.setItem(storageKey, language); } catch {}
+  }
+  Object.assign(window, {
+    uiText: text, uiElem: element, uiAttr: attribute,
+    uiTextNode: (source, values) => text(document.createTextNode(''), source, values),
+    uiTranslate: translate, uiLanguage: () => language
+  });
+  // Only capture authored markup, before the application inserts any user data.
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.nodeValue.trim() && !node.parentElement.closest('script,style,textarea,#ui-language')) nodes.push(node);
+  }
+  for (const node of nodes) text(node, node.nodeValue);
+  for (const node of document.querySelectorAll('[placeholder],[aria-label],[alt],[title]')) {
+    for (const name of ['placeholder','aria-label','alt','title']) if (node.hasAttribute(name)) attribute(node, name, node.getAttribute(name));
+  }
+  document.getElementById('ui-language').addEventListener('change', event => setLanguage(event.target.value));
+  setLanguage(language, false);
+})();
+
+</script>
+<script>
+const $=id=>document.getElementById(id);let current,targets=[],initialized=false,statusVersion=0,debounceDirty=false,receiptDirty=false,typingDirty=false;
+let token=new URLSearchParams(location.hash.slice(1)).get('token');
+// Keep old token links compatible; normal page visits use the HttpOnly session cookie.
+if(token){try{sessionStorage.setItem('agyQQToken',token)}catch{}history.replaceState(null,'',location.pathname)}else try{token=sessionStorage.getItem('agyQQToken')}catch{}
+function managementHeaders(json=false){return {...(token?{Authorization:'Bearer '+token}:{}),...(json?{'Content-Type':'application/json'}:{})}}
+const featurePanels=[...document.querySelectorAll('#feature-content>[data-feature]')],featureButtons=[...document.querySelectorAll('#feature-nav [data-panel]')];
+function activateFeature(id,remember=true){
+  if(!featurePanels.some(panel=>panel.id===id))return;
+  for(const panel of featurePanels)panel.hidden=panel.id!==id;
+  for(const button of featureButtons){const active=button.dataset.panel===id;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')}
+  if(remember)try{localStorage.setItem('agyQQActivePanel',id)}catch{}
+  if(id==='qq-sessions'&&current)void refreshPrivateHistories(true);
+}
+let savedFeature;try{savedFeature=localStorage.getItem('agyQQActivePanel')}catch{}
+activateFeature(featurePanels.some(panel=>panel.id===savedFeature)?savedFeature:'task-history',false);
+for(const button of featureButtons)button.addEventListener('click',()=>activateFeature(button.dataset.panel));
+let noticeTimer;
+function say(text,bad=false){
+  clearTimeout(noticeTimer);noticeTimer=undefined;
+  const notice=$('notice');uiText(notice,text);notice.style.display='block';notice.style.background=bad?'#713b42':'#304b64';
+  if(!bad)noticeTimer=setTimeout(()=>{notice.style.display='none';uiText(notice,'');noticeTimer=undefined},3000);
+}
+async function api(path,method='GET',body,signal){const r=await fetch('/api/'+path,{method,headers:managementHeaders(body!==undefined),body:body===undefined?undefined:JSON.stringify(body),signal});const d=await r.json();if(!r.ok)throw Error(d.error||r.statusText);return d}
+function elem(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+let databaseExportController,databaseExportUrl,databaseExportUrlTimer;
+function syncBackupControls(){
+  $('export-database').disabled=!current||!!databaseExportController;
+  $('cancel-database-export').hidden=!databaseExportController;
+  $('cancel-database-export').disabled=!!databaseExportController?.signal.aborted;
+  $('data-backup').setAttribute('aria-busy',String(!!databaseExportController));
+  uiText($('export-database'),databaseExportController?'正在导出…':'导出数据库快照');
+}
+function clearBackupUrl(){clearTimeout(databaseExportUrlTimer);databaseExportUrlTimer=undefined;if(databaseExportUrl)URL.revokeObjectURL(databaseExportUrl);databaseExportUrl=undefined;}
+async function exportDatabase(){
+  if(databaseExportController||!current)return;
+  const controller=new AbortController();databaseExportController=controller;syncBackupControls();
+  uiText($('database-backup-state'),'正在生成并校验数据库快照…');
+  try {
+    const response=await fetch('/api/backups/database',{method:'POST',headers:managementHeaders(true),body:'{}',signal:controller.signal,cache:'no-store'});
+    if(!response.ok){let detail;try{detail=await response.json();}catch{}throw Error(detail?.error||'数据库快照导出失败，请重试。');}
+    const match=/^attachment;\s*filename="(agy-qq-[A-Za-z0-9-]+\.sqlite)"$/.exec(response.headers.get('Content-Disposition')||'');
+    if(response.headers.get('Content-Type')!=='application/octet-stream'||!match||match[1].length>128)throw Error('数据库快照响应无效，请重试。');
+    const blob=await response.blob();controller.signal.throwIfAborted();
+    if(blob.size<100||blob.size!==Number(response.headers.get('Content-Length'))||String.fromCharCode(...new Uint8Array(await blob.slice(0,16).arrayBuffer()))!=='SQLite format 3\0')throw Error('数据库快照响应无效，请重试。');
+    controller.signal.throwIfAborted();clearBackupUrl();databaseExportUrl=URL.createObjectURL(blob);
+    const link=document.createElement('a');link.href=databaseExportUrl;link.download=match[1];document.body.append(link);
+    try{link.click();}finally{link.remove();}
+    databaseExportUrlTimer=setTimeout(clearBackupUrl,60000);
+    uiText($('database-backup-state'),'快照已就绪，已交给浏览器下载：{name}',{name:match[1]});
+  } catch(error) {
+    const cancelled=controller.signal.aborted;controller.abort();
+    if(cancelled)uiText($('database-backup-state'),'数据库快照导出已取消。');
+    else uiText($('database-backup-state'),'导出失败：{error}',{error:()=>uiTranslate(error.message)});
+  } finally {if(databaseExportController===controller)databaseExportController=undefined;syncBackupControls();}
+}
+function cancelDatabaseExport(){if(!databaseExportController)return;databaseExportController.abort();uiText($('database-backup-state'),'正在取消导出…');syncBackupControls();}
+window.addEventListener('pagehide',()=>{databaseExportController?.abort();clearBackupUrl();});
+const globallyUnfinished=(includeSending=false)=>typeof current?.bridge.hasUnfinishedTasks==='boolean'?current.bridge.hasUnfinishedTasks:(current?.tasks||[]).some(t=>['queued','running','waiting','uncertain'].includes(t.status)||(includeSending&&(t.deliveries||[]).some(d=>d.status==='sending')));
+function addGroupOverride(groupId='',policy={probability:0,cooldownSeconds:60}){
+  const row=elem('div','','task override');const fields=elem('div','','grid');
+  for(const [name,label,value,min,max,step] of [['group-id','群号',groupId],['probability','回复概率（%）',policy.probability*100,0,100,'any'],['cooldown','冷却（秒）',policy.cooldownSeconds,0,86400,'1']]){
+    const field=document.createElement('label');field.append(uiTextNode(label));const input=document.createElement('input');input.className=name;uiAttr(input,'aria-label',label);input.value=String(value);
+    if(name==='group-id'){input.inputMode='numeric';uiAttr(input,'placeholder','允许的群号')}else{input.type='number';input.min=String(min);input.max=String(max);input.step=step}
+    field.append(input);fields.append(field);
+  }
+  const remove=uiElem('button','移除覆盖','secondary');remove.onclick=()=>row.remove();row.append(fields,remove);$('group-overrides').append(row);
+}
+function numericSetting(input,label,max){const value=Number(input.value);if(!input.value.trim()||!Number.isFinite(value)||value<0||value>max)throw Error(label+'必须为 0–'+max+' 的数字');return value}
+function groupSettings(){
+  const groupReply={probability:numericSetting($('group-probability'),'回复概率',100)/100,cooldownSeconds:numericSetting($('group-cooldown'),'冷却秒数',86400)};
+  const groupOverrides=Object.create(null);
+  for(const row of $('group-overrides').children){const id=row.querySelector('.group-id').value.trim();if(!/^\d{5,20}$/.test(id))throw Error('群号必须是 5–20 位数字');if(Object.hasOwn(groupOverrides,id))throw Error('同一群号只能设置一次覆盖');groupOverrides[id]={probability:numericSetting(row.querySelector('.probability'),'群回复概率',100)/100,cooldownSeconds:numericSetting(row.querySelector('.cooldown'),'群冷却秒数',86400)}}
+  return {groupReply,groupOverrides};
+}
+const personaCatalog=()=>Array.isArray(current?.personas)?current.personas:[];
+const sessionPersonaValue=session=>session.personaId==null?'__global__':session.personaId;
+let personaLibraryBusy=false,personaEditorVersion=0;
+const sessionPersonaEditors=new Map();
+function personaOptions(select,value,session=false){
+  const options=session?[['__global__','跟随全局人设'],['','不使用自定义人设（普通助手）']]:[['','请选择库中人设']];
+  if(session==='conversation')options.unshift(['__private__','跟随私聊默认人设']);
+  for(const persona of personaCatalog())options.push([persona.id,persona.name]);
+  if(!options.some(option=>option[0]===value))options.push([value,'已不存在的人设（保留选择）']);
+  const signature=JSON.stringify(options);
+  if(select.dataset.optionsSignature!==signature){select.replaceChildren(...options.map(([id,name])=>{const option=personaCatalog().some(persona=>persona.id===id)?elem('option',name):uiElem('option',name);option.value=id;return option}));select.dataset.optionsSignature=signature}
+  if(select.value!==value)select.value=value;
+}
+function personaDescription(value){
+  if(value==='__global__')return uiTranslate(current?.config.persona?.trim()?'跟随全局人设':'跟随全局人设（当前为空，使用普通助手）');
+  if(value==='')return uiTranslate('不使用自定义人设（普通助手）');
+  return personaCatalog().find(persona=>persona.id===value)?.name||uiTranslate('人设已不存在，请重新选择后再发送消息');
+}
+function personaUsage(id){
+  if(!id)return 0;
+  return (current?.sessions||[]).filter(session=>session.personaId===id).length+
+    (current?.conversationPersonas||[]).filter(selection=>selection.personaId===id).length;
+}
+function syncPersonaLibrary(){
+  const selected=$('persona-library').value;personaOptions($('persona-library'),selected);
+  const persona=personaCatalog().find(item=>item.id===selected),usage=personaUsage(selected);
+  $('load-persona').disabled=$('update-persona').disabled=personaLibraryBusy||!persona;
+  $('delete-persona').disabled=personaLibraryBusy||!persona||usage>0;
+  $('create-persona').disabled=personaLibraryBusy||!current||personaCatalog().length>=100;
+  $('copy-persona-to-global').disabled=!current||!$('persona-content').value.trim();
+  if(selected&&!persona)uiText($('persona-library-info'),'所选人设已不存在，已保留选择和编辑内容，请重新选择。');
+  else if(persona)uiText($('persona-library-info'),usage?'已选：{name} · {count} 个会话正在使用。正在使用的人设不能删除。':'已选：{name} · {count} 个会话正在使用。',{name:persona.name,count:usage});
+  else uiText($('persona-library-info'),'人设库 {count} / 100 个；选择后点击“载入编辑框”复制名称和内容。',{count:personaCatalog().length});
+}
+function loadPersona(){
+  if(personaLibraryBusy)return;
+  const persona=personaCatalog().find(item=>item.id===$('persona-library').value);
+  if(!persona){uiText($('persona-library-state'),'所选人设不存在，请重新选择。');return}
+  $('persona-name').value=persona.name;$('persona-content').value=persona.content;personaEditorVersion++;syncPersonaLibrary();
+  uiText($('persona-library-state'),'已载入自定义人设编辑框。全局人设草稿保持不变。');
+}
+function copyPersonaToGlobal(){
+  const content=$('persona-content').value;
+  if(!current||!content.trim())return;
+  if(content.length>20000){uiText($('persona-library-state'),'人设库内容不能为空，且不能超过 20,000 字');return}
+  $('persona').value=content;globalPersonaVersion++;
+  uiText($('global-persona-state'),'已复制到全局编辑框，尚未保存。');$('persona').focus();
+}
+function personaLibraryInput(excludeId){
+  const name=$('persona-name').value.trim(),content=$('persona-content').value.trim();
+  if(!name||name.length>60)throw Error('人设名称须为 1–60 字');
+  if(!content||content.length>20000)throw Error('人设库内容不能为空，且不能超过 20,000 字');
+  if(personaCatalog().some(persona=>persona.id!==excludeId&&persona.name===name))throw Error('人设名称已存在，请使用其他名称');
+  return {name,content};
+}
+async function savePersonaLibrary(update=false){
+  if(personaLibraryBusy||!current)return;
+  const id=$('persona-library').value,version=personaEditorVersion;let input;
+  try{if(update&&!personaCatalog().some(persona=>persona.id===id))throw Error('所选人设已不存在，请重新选择');if(!update&&personaCatalog().length>=100)throw Error('人设库最多保存 100 个');input=personaLibraryInput(update?id:undefined)}
+  catch(error){uiText($('persona-library-state'),error.message);return}
+  personaLibraryBusy=true;syncPersonaLibrary();uiText($('persona-library-state'),'正在保存人设…');let saved=false;
+  try{
+    const response=await api(update?'personas/'+encodeURIComponent(id):'personas','POST',input),persona=response?.persona;
+    if(!persona?.id||(update&&persona.id!==id))throw Error('服务未确认人设保存结果，请刷新后核对');
+    saved=true;statusVersion++;current.personas=[...personaCatalog().filter(item=>item.id!==persona.id),persona];
+    if(!update&&personaEditorVersion===version){personaOptions($('persona-library'),persona.id);personaEditorVersion++}
+    syncPersonaLibrary();renderSessions();uiText($('persona-library-state'),update?'已更新人设：{name}。全局人设未自动改变。':'已保存新人设：{name}。全局人设未自动改变。',{name:input.name});await refresh(false);
+  }catch(error){uiText($('persona-library-state'),(saved?'人设已保存，但状态刷新失败：':'保存失败：')+error.message)}
+  finally{personaLibraryBusy=false;syncPersonaLibrary()}
+}
+async function deletePersonaLibrary(){
+  if(personaLibraryBusy||!current)return;
+  const id=$('persona-library').value,persona=personaCatalog().find(item=>item.id===id);
+  if(!persona)return;
+  if(personaUsage(id)){uiText($('persona-library-state'),'仍有会话使用此人设，请先修改这些会话的选择并保存。');return}
+  if(!window.confirm(uiTranslate('删除人设“{name}”？全局编辑框与已保存的全局文本不会改变。',{name:persona.name}))){uiText($('persona-library-state'),'已取消删除人设。');return}
+  personaLibraryBusy=true;syncPersonaLibrary();uiText($('persona-library-state'),'正在删除人设…');let removed=false;
+  try{
+    const response=await api('personas/'+encodeURIComponent(id)+'/delete','POST',{});if(response?.ok!==true)throw Error('服务未确认删除结果，请刷新后核对');
+    removed=true;statusVersion++;current.personas=personaCatalog().filter(item=>item.id!==id);syncPersonaLibrary();renderSessions();uiText($('persona-library-state'),'已删除人设：{name}。编辑框内容保留。',{name:persona.name});await refresh(false);
+  }catch(error){uiText($('persona-library-state'),(removed?'人设已删除，但状态刷新失败：':'删除失败：')+error.message)}
+  finally{personaLibraryBusy=false;syncPersonaLibrary()}
+}
+let privateHistories=new Map(),privateHistoriesAt=0,privateHistoriesLoading=false,privateHistoriesError=false;
+function createConversationEditor(sessionKey,number){
+  const controls=elem('div','','conversation-persona'),label=document.createElement('label');
+  const select=document.createElement('select'),save=uiElem('button','保存对话人设','secondary'),note=elem('p','','muted');
+  label.append(uiTextNode('对话人设'),select);
+  uiAttr(select,'aria-label','对话 {number} 的人设',{number});
+  save.type='button';note.setAttribute('role','status');controls.append(label,save,note);
+  let saved,dirty=false,busy=false;
+  function update(){
+    const value=select.value;
+    dirty=value!==saved;
+    const valid=['__private__','__global__',''].includes(value)||personaCatalog().some(profile=>profile.id===value);
+    save.disabled=busy||!dirty||!valid;select.disabled=busy;
+  }
+  select.onchange=()=>{update();uiText(note,dirty?'当前选择尚未保存。':'')};
+  save.onclick=async()=>{
+    if(!dirty||busy)return;
+    const value=select.value,personaId=value==='__private__'?null:value==='__global__'?'global':value;
+    busy=true;update();uiText(note,'正在保存…');
+    try{
+      const {selection}=await api('sessions/conversations/persona','POST',{sessionKey,number,personaId});
+      if(selection?.sessionKey!==sessionKey||selection.number!==number||selection.personaId!==personaId)
+        throw Error('服务未确认对话人设，请刷新后核对');
+      statusVersion++;
+      const others=(current.conversationPersonas||[]).filter(row=>row.sessionKey!==sessionKey||row.number!==number);
+      current.conversationPersonas=personaId===null?others:[...others,selection];
+      saved=value;syncPersonaLibrary();uiText(note,'已保存，从下一轮生效。');
+    }catch(error){uiText(note,'保存失败：'+error.message)}
+    finally{busy=false;update()}
+  };
+  return {controls,render(personaId){
+    const value=personaId==null?'__private__':personaId==='global'?'__global__':personaId;
+    if(saved!==undefined&&value!==saved&&!busy)uiText(note,'');
+    const draft=dirty||busy?select.value:value;
+    saved=value;personaOptions(select,draft,'conversation');update();
+  }};
+}
+function createConversationGenerationEditor(sessionKey,number){
+  const controls=elem('div','','conversation-generation-controls'),label=document.createElement('label');
+  const model=document.createElement('select'),level=document.createElement('select');
+  const save=uiElem('button','保存对话模型','secondary'),note=elem('p','','muted'),savedNote=elem('p','','muted');
+  model.className='conversation-generation-model';level.className='conversation-generation-level';
+  uiAttr(model,'aria-label','对话 {number} 的模型',{number});uiAttr(level,'aria-label','对话 {number} 的思考等级',{number});
+  label.append(uiTextNode('对话模型与思考等级'),model,level);save.type='button';note.setAttribute('role','status');
+  controls.append(label,save,savedNote,note);
+  let saved=null,dirty=false,busy=false;
+  const encode=value=>JSON.stringify(value??null);
+  const models=()=>generationCatalog?.models||(current?.modelCatalogs||[]).find(item=>item.sessionKey===sessionKey)?.models||[];
+  const draft=()=>!model.value?null:model.value==='__desktop__'?{}:{model:model.value,...(level.value?{thinkingLevel:level.value}:{})};
+  function update(){
+    const value=draft(),selected=models().find(item=>item.id===value?.model);
+    const valid=!value?.model||(selected?.available&&
+      (value.thinkingLevel?selected.thinkingLevels.some(item=>item.id===value.thinkingLevel&&item.available):
+        !selected.thinkingLevels.length||selected.defaultThinkingLevel));
+    dirty=encode(value)!==encode(saved);save.disabled=busy||!dirty||!valid;model.disabled=busy;level.disabled=busy||!value?.model;
+  }
+  function populate(value){
+    const selected=value===null?'':value.model||'__desktop__',catalog=models();
+    generationSelect(model,[{id:'__desktop__',label:'',available:true},...catalog],selected,'跟随全局模型设置');
+    uiText(model.querySelector('option[value="__desktop__"]'),'跟随桌面（不指定模型）');
+    const levels=catalog.find(item=>item.id===value?.model)?.thinkingLevels||[];
+    generationSelect(level,levels,value?.thinkingLevel||'','使用该模型的桌面默认等级');update();
+  }
+  model.onchange=()=>{const value=draft();if(value?.model)delete value.thinkingLevel;populate(value);uiText(note,dirty?'当前选择尚未保存。':'')};
+  level.onchange=()=>{update();uiText(note,dirty?'当前选择尚未保存。':'')};
+  save.onclick=async()=>{
+    if(save.disabled)return;
+    const value=draft();busy=true;update();uiText(note,'正在保存…');
+    try{
+      const {selection}=await api('sessions/conversations/generation','POST',{sessionKey,number,generation:value});
+      if(selection?.sessionKey!==sessionKey||selection.number!==number||encode(selection.generation)!==encode(value))throw Error('服务未确认对话模型，请刷新后核对');
+      statusVersion++;saved=value;
+      const others=(current.conversationGenerations||[]).filter(row=>row.sessionKey!==sessionKey||row.number!==number);
+      current.conversationGenerations=value===null?others:[...others,selection];
+      uiText(note,'已保存，从下一轮生效。');
+    }catch(error){uiText(note,'保存失败：'+error.message)}
+    finally{busy=false;populate(draft());renderSaved()}
+  };
+  function renderSaved(){
+    uiText(savedNote,'当前已保存：{settings}',{settings:()=>saved===null?uiTranslate('跟随全局模型设置'):
+      saved.model?saved.model+' · '+(saved.thinkingLevel||uiTranslate('使用该模型的桌面默认等级')):uiTranslate('跟随桌面（不指定模型）')});
+  }
+  return {controls,render(value){
+    const keep=dirty||busy?draft():value??null;saved=value??null;populate(keep);renderSaved();
+  }};
+}
+function renderPrivateHistory(entry){
+  if(entry.session.kind!=='private')return;
+  const rows=privateHistories.get(entry.session.key);
+  const signature=JSON.stringify([rows,privateHistoriesError]);
+  if(entry.historySignature!==signature){
+    entry.historySignature=signature;
+    const editors=new Map(),generationEditors=new Map(),items=[];
+    for(const row of rows??[]){
+      const item=elem('li','');item.value=row.number;item.append(elem('span',row.title));
+      if(row.projectName)item.append(uiElem('span','项目：{name}','pill',{name:row.projectName}));
+      if(row.current)item.append(uiElem('span','当前','pill good'));
+      if(row.missing)item.append(uiElem('span','已不存在','pill'));
+      else if(entry.editable){
+        const editor=entry.conversationEditors?.get(row.number)||createConversationEditor(entry.session.key,row.number);
+        item.append(editor.controls);editors.set(row.number,editor);
+        const generation=entry.conversationGenerationEditors?.get(row.number)||createConversationGenerationEditor(entry.session.key,row.number);
+        item.append(generation.controls);generationEditors.set(row.number,generation);
+      }
+      items.push(item);
+    }
+    entry.historyList.replaceChildren(...items);entry.conversationEditors=editors;entry.conversationGenerationEditors=generationEditors;
+  }
+  const selections=new Map((current?.conversationPersonas||[]).filter(row=>row.sessionKey===entry.session.key).map(row=>[row.number,row.personaId]));
+  for(const [number,editor] of entry.conversationEditors)editor.render(selections.get(number));
+  const generations=new Map((current?.conversationGenerations||[]).filter(row=>row.sessionKey===entry.session.key).map(row=>[row.number,row.generation]));
+  for(const [number,editor] of entry.conversationGenerationEditors)editor.render(generations.get(number));
+  entry.historyList.hidden=!rows?.length;
+  uiText(entry.historyNote,privateHistoriesError?'对话列表刷新失败，请稍后重试。':!rows?'正在读取对话列表…':!rows.length?'此私聊尚未建立对话。':rows.some(row=>!row.live&&!row.missing)?'部分实时标题未能读取，显示已保存的名称。':'');
+}
+async function refreshPrivateHistories(force=false){
+  if(!(current?.sessions||[]).some(session=>session.kind==='private'))return;
+  if(privateHistoriesLoading||(!force&&Date.now()-privateHistoriesAt<9000))return;
+  privateHistoriesLoading=true;
+  try{
+    const {histories}=await api('sessions/conversations');
+    privateHistories=new Map(histories.map(entry=>[entry.sessionKey,entry.conversations]));
+    privateHistoriesError=false;
+  }catch{privateHistoriesError=true}
+  finally{privateHistoriesLoading=false;privateHistoriesAt=Date.now();for(const entry of sessionPersonaEditors.values())renderPrivateHistory(entry)}
+}
+function renderSessionPersona(entry){
+  const session=entry.session;uiText(entry.title,session.kind==='group'?'群聊 · {peer}':'私聊 · {peer}',{peer:session.peerId});
+  uiText(entry.self,'登录 QQ：{account}',{account:session.selfId});uiText(entry.binding,session.binding?'桌面对话：{title}':'等待首次建立桌面对话',{title:session.binding?.conversationTitle});entry.key.textContent=session.binding?.conversationKey||'';
+  personaOptions(entry.select,entry.draft,true);entry.select.disabled=!entry.editable;
+  const missing=entry.draft!==''&&entry.draft!=='__global__'&&!personaCatalog().some(persona=>persona.id===entry.draft);
+  entry.save.disabled=entry.busy||!entry.editable||!entry.dirty||missing;
+  uiText(entry.save,entry.busy?'正在保存…':session.kind==='private'?'保存私聊默认人设':'保存会话人设');
+  uiText(entry.savedLabel,'当前已保存：{persona}',{persona:()=>personaDescription(entry.saved)});
+  uiText(entry.draftLabel,!entry.editable?'会话标识缺失，暂不能设置人设。':(entry.dirty?'当前选择尚未保存。':'')+(missing?' 所选人设已不存在，请重新选择后再发送消息。':''));
+  uiText(entry.result,entry.error||entry.message||'');
+}
+function createSessionPersonaEditor(session,key,editable){
+  const box=elem('div','','task');box.dataset.sessionKey=key;
+  const title=elem('div',''),self=elem('div','','meta'),binding=elem('div','','muted'),bindingKey=elem('div','','meta'),label=document.createElement('label'),select=document.createElement('select'),save=uiElem('button','保存会话人设'),savedLabel=elem('p','','muted'),draftLabel=elem('p','','muted'),result=elem('p','','muted');label.append(uiTextNode(session.kind==='private'?'私聊默认人设':'会话专属人设'));
+  select.className='session-persona-select';
+  if(session.kind==='private')uiAttr(select,'aria-label','私聊默认人设：{peer}',{peer:session.peerId});
+  else uiAttr(select,'aria-label','会话专属人设：'+session.peerId);
+  save.className='session-persona-save';save.type='button';savedLabel.classList.add('session-persona-saved');draftLabel.classList.add('session-persona-draft');result.classList.add('session-persona-result');result.setAttribute('role','status');label.append(select);box.append(title,self,binding,bindingKey,label,save,savedLabel,draftLabel,result);
+  const historyList=elem('ol',''),historyNote=elem('p','','muted');historyList.hidden=true;
+  if(session.kind==='private'){
+    const history=elem('section','','private-history');
+    history.append(uiElem('h3','历史对话'),uiElem('p','可先在“模型与思考”读取选项，或在此私聊发送 /model。','muted'),historyList,historyNote);box.append(history);
+  }
+  const value=sessionPersonaValue(session),entry={box,title,self,binding,key:bindingKey,select,save,savedLabel,draftLabel,result,historyList,historyNote,session,editable,saved:value,draft:value,dirty:false,busy:false,editVersion:0,error:'',message:''};
+  select.onchange=()=>{entry.draft=select.value;entry.dirty=entry.draft!==entry.saved;entry.editVersion++;entry.error='';entry.message='';renderSessionPersona(entry)};
+  save.onclick=()=>saveSessionPersona(key);return entry;
+}
+function renderSessions(){
+  const sessions=current?.sessions||[],container=$('sessions'),seen=new Set(),focused=document.activeElement;
+  if(sessions.length)$('empty-sessions')?.remove();
+  sessions.forEach((session,index)=>{
+    const editable=typeof session.key==='string'&&!!session.key,key=editable?session.key:'missing-key:'+index;seen.add(key);
+    let entry=sessionPersonaEditors.get(key);if(!entry){entry=createSessionPersonaEditor(session,key,editable);sessionPersonaEditors.set(key,entry)}
+    entry.session=session;entry.editable=editable;const saved=sessionPersonaValue(session);
+    if(!entry.dirty&&!entry.busy)entry.draft=saved;entry.saved=saved;entry.dirty=entry.draft!==entry.saved;renderSessionPersona(entry);renderPrivateHistory(entry);
+    if(container.children[index]!==entry.box)container.insertBefore(entry.box,container.children[index]||null);
+  });
+  for(const [key,entry]of sessionPersonaEditors)if(!seen.has(key)){entry.box.remove();if(!entry.busy)sessionPersonaEditors.delete(key)}
+  if(!sessions.length&&!$('empty-sessions')){const empty=uiElem('p','收到符合条件的 QQ 消息后，会在这里显示独立会话。','muted');empty.id='empty-sessions';container.append(empty)}
+  if(focused?.isConnected&&document.activeElement!==focused&&focused!==document.body)focused.focus({preventScroll:true});
+}
+async function saveSessionPersona(key){
+  const entry=sessionPersonaEditors.get(key);if(!entry||entry.busy||!entry.editable||!entry.dirty)return;
+  const value=entry.draft,version=entry.editVersion;
+  if(value!==''&&value!=='__global__'&&!personaCatalog().some(persona=>persona.id===value)){entry.error='所选人设已不存在，请重新选择后再保存。';renderSessionPersona(entry);return}
+  entry.busy=true;entry.error='';entry.message='';renderSessionPersona(entry);let saved=false;
+  try{
+    const response=await api('sessions/persona','POST',{sessionKey:key,personaId:value==='__global__'?null:value}),session=response?.session;
+    if(session?.key!==key||sessionPersonaValue(session)!==value)throw Error('服务未确认会话人设，请刷新后核对');
+    saved=true;statusVersion++;entry.saved=value;entry.session=session;if(entry.editVersion===version)entry.draft=value;entry.dirty=entry.draft!==entry.saved;entry.message='已保存，从下一轮生效。';
+    if(current)current.sessions=(current.sessions||[]).map(item=>item.key===key?session:item);syncPersonaLibrary();renderSessionPersona(entry);await refresh(false);
+  }catch(error){entry.error=(saved?'会话人设已保存，但状态刷新失败：':'保存失败：')+error.message}
+  finally{entry.busy=false;entry.dirty=entry.draft!==entry.saved;renderSessionPersona(entry)}
+}
+let generationCatalog,generationCatalogBinding,generationLoading=false;
+const generationBinding=()=>{const d=current?.config.desktop;return d?JSON.stringify([d.endpoint,d.targetId,d.conversationKey]):JSON.stringify(['auto',current?.config.endpoints||[]])};
+const generationDraft=()=>({model:$('generation-model').value,thinkingLevel:$('generation-thinking').value});
+function generationSelect(select,options,value,emptyLabel){
+  const empty=uiElem('option',emptyLabel);empty.value='';select.replaceChildren(empty);
+  for(const item of options){const option=item.available?elem('option',item.label):uiElem('option','{label}（当前不可用）',undefined,{label:item.label});option.value=item.id;option.disabled=!item.available;select.append(option)}
+  if(value&&!options.some(item=>item.id===value)){const saved=uiElem('option','{label}（保留值，尚未验证）',undefined,{label:value});saved.value=value;select.append(saved)}
+  select.value=value||'';
+}
+function renderGeneration(draft){
+  const models=generationCatalog?.models||[];
+  generationSelect($('generation-model'),models,draft.model,'跟随桌面（不指定模型）');
+  const model=models.find(item=>item.id===draft.model),levels=model?.thinkingLevels||[];
+  generationSelect($('generation-thinking'),levels,draft.thinkingLevel,draft.model?'使用该模型的桌面默认等级':'跟随桌面');
+  $('generation-thinking').disabled=!draft.model||(!levels.length&&!draft.thinkingLevel);
+  uiText($('generation-current'),generationCatalog?'读取时桌面选择：{label}':'',{label:generationCatalog?.current.label});
+  let hint='不指定模型时，保留桌面当前模型与思考等级。';
+  if(draft.model){
+    if(!model)hint='此模型保留在输入中，但尚未在当前目录中验证。请读取可用选项或明确选择跟随桌面。';
+    else if(!model.available)hint='所选模型当前不可用，请选择其他模型或跟随桌面。';
+    else if(draft.thinkingLevel&&!levels.some(item=>item.id===draft.thinkingLevel&&item.available))hint='保留的思考等级不适用于当前模型，请重新选择等级或该模型默认值。';
+    else if(!levels.length)hint='此模型没有单独的思考等级选项。';
+    else {const level=levels.find(item=>item.id===model.defaultThinkingLevel);if(level){uiText($('generation-hint'),'本次读取到的模型默认等级：{level}',{level:level.label});return}hint='未能识别该模型的默认等级，请明确选择可用等级。'}
+  }
+  uiText($('generation-hint'),hint);
+}
+function syncGenerationControls(){
+  const unavailable=(!current?.config.desktop&&!current?.config.endpoints?.length)||current.config.enabled||current.bridge.activeTaskId||current.bridge.blockers.length||globallyUnfinished();
+  $('load-generation').disabled=generationLoading||Boolean(unavailable);$('save-generation').disabled=generationLoading;
+  if(generationCatalogBinding&&generationCatalogBinding!==generationBinding()){const draft=generationDraft();generationCatalog=undefined;generationCatalogBinding=undefined;renderGeneration(draft);uiText($('generation-load-state'),'运行窗口或调试地址已改变，请重新读取可用选项。保留的设置尚未验证。')}
+}
+async function loadGeneration(){
+  if(generationLoading)return;
+  if(!current?.config.desktop&&!current?.config.endpoints?.length)throw Error('请先配置 Antigravity 调试地址');
+  generationLoading=true;syncGenerationControls();uiText($('generation-load-state'),'正在读取桌面模型菜单，请保持窗口空闲…');
+  try{
+    const binding=generationBinding(),catalog=await api('generation-options','POST',{});
+    if(binding!==generationBinding())throw Error('运行窗口或调试地址已改变，请重新读取');
+    if(!catalog?.current||!Array.isArray(catalog.models))throw Error('桌面返回的模型选项格式无效');
+    generationCatalog=catalog;generationCatalogBinding=binding;renderGeneration(generationDraft());renderSessions();uiText($('generation-load-state'),'可用选项已读取。选择并保存后，从下一轮任务开始使用。');
+  }catch(error){const draft=generationDraft();generationCatalog=undefined;generationCatalogBinding=undefined;renderGeneration(draft);uiText($('generation-load-state'),'读取失败：'+error.message+'。已保留当前输入和保存值。');throw error}
+  finally{generationLoading=false;syncGenerationControls()}
+}
+function generationSettings(){
+  const draft=generationDraft();if(!draft.model)return {};
+  const model=generationCatalog?.models.find(item=>item.id===draft.model);
+  if(!model?.available)throw Error('请先从桌面读取并选择当前可用的模型；保留值不会自动清空');
+  if(draft.thinkingLevel&&!model.thinkingLevels.some(item=>item.id===draft.thinkingLevel&&item.available))throw Error('请为所选模型选择可用的思考等级');
+  if(!draft.thinkingLevel&&model.thinkingLevels.length&&!model.defaultThinkingLevel)throw Error('未能识别该模型默认等级，请明确选择思考等级');
+  return {model:draft.model,...(draft.thinkingLevel?{thinkingLevel:draft.thinkingLevel}:{})};
+}
+let mediaStats,mediaLoading=false,mediaCleaning=false,mediaSaving=false,mediaRetentionDirty=false,mediaStatsAt=0;
+function mediaBytes(bytes){if(!Number.isFinite(bytes)||bytes<0)return '未知';if(bytes<1024)return bytes+' B';if(bytes<1024*1024)return (bytes/1024).toFixed(1)+' KiB';if(bytes<1024*1024*1024)return (bytes/1024/1024).toFixed(1)+' MiB';return (bytes/1024/1024/1024).toFixed(2)+' GiB'}
+const mediaCount=value=>Array.isArray(value)?value.length:Number.isSafeInteger(value)&&value>=0?value:0;
+const mediaBusy=()=>mediaLoading||mediaCleaning||mediaSaving;
+function syncMediaControls(){
+  const busy=mediaBusy(),running=Boolean(mediaStats?.running);
+  $('refresh-media-cache').disabled=busy;
+  for(const id of ['cleanup-media-expired','cleanup-media-all','save-media-retention'])$(id).disabled=busy||running;
+  $('media-retention-enabled').disabled=$('media-retention-days').disabled=mediaSaving;
+}
+function syncMediaRetention(){
+  const saved=current?.config.mediaRetention||{enabled:false,days:30};
+  if(!mediaRetentionDirty&&!mediaSaving){$('media-retention-enabled').checked=saved.enabled;$('media-retention-days').value=String(saved.days)}
+  uiText($('media-retention-saved'),'已保存：自动清理{state}，保留 {days} 天。{draft}',{state:()=>uiTranslate(saved.enabled?'开启':'关闭'),days:saved.days,draft:()=>mediaRetentionDirty?uiTranslate(' 当前修改尚未保存。'):''});
+  syncMediaControls();
+}
+function mediaRetentionSettings(){const raw=$('media-retention-days').value.trim(),days=Number(raw);if(!raw||!Number.isInteger(days)||days<1||days>3650)throw Error('图片保留天数必须为 1–3650 的整数');return {enabled:$('media-retention-enabled').checked,days}}
+function renderMediaStats(){
+  if(!mediaStats)return;
+  const stats=mediaStats,qqDetails=()=>stats.qqBytes===undefined?uiTranslate(' · 隔离 QQ 分项统计尚未提供'):uiTranslate(' · 桥接归档 {bridge} · 隔离 QQ 原始图片 {qq}（{files} 个文件，保护 {protected} 个）',{bridge:()=>uiTranslate(mediaBytes(stats.bridgeBytes)),qq:()=>uiTranslate(mediaBytes(stats.qqBytes)),files:mediaCount(stats.qqFileCount),protected:mediaCount(stats.protectedQqFiles)});
+  uiText($('media-cache-summary'),'总占用 {bytes} · {files} 个文件{qqDetails} · {tasks} 个有缓存的桥接任务 · {protected} 个受保护任务 · {unmanaged} 个其他目录 · {skipped} 个跳过目录{running}',{bytes:()=>uiTranslate(mediaBytes(stats.bytes)),files:stats.fileCount,qqDetails,tasks:stats.taskCount,protected:stats.protectedTaskCount,unmanaged:mediaCount(stats.unmanagedDirectories),skipped:mediaCount(stats.skippedDirectories),running:()=>stats.running?uiTranslate(' · 正在清理…'):''});
+  const run=mediaStats.lastRun;
+  if(run)uiText($('media-cache-last-run'),'上次{mode}清理：{date}，清理 {tasks} 个桥接任务及 {qqFiles} 个隔离 QQ 原始图片文件，共删除 {files} 个文件，释放 {bytes}，跳过 {skippedTasks} 个任务及 {skippedQqFiles} 个 QQ 文件，错误 {errors} 项。',{mode:()=>uiTranslate(run.automatic?'自动':'手动'),date:new Date(run.at).toLocaleString(),tasks:run.deletedTasks,qqFiles:mediaCount(run.deletedQqFiles),files:run.deletedFiles,bytes:()=>uiTranslate(mediaBytes(run.freedBytes)),skippedTasks:run.skippedTasks,skippedQqFiles:mediaCount(run.skippedQqFiles),errors:mediaCount(run.errors)});else uiText($('media-cache-last-run'),'尚无清理记录。');
+  syncMediaControls();
+}
+let mediaStatsError=false;
+async function refreshMediaStats(){
+  if(mediaLoading||mediaCleaning)return;
+  mediaLoading=true;mediaStatsAt=Date.now();syncMediaControls();
+  try{const stats=await api('media-cache');if(!stats||!['bytes','fileCount','taskCount','protectedTaskCount'].every(key=>Number.isSafeInteger(stats[key])&&stats[key]>=0))throw Error('图片缓存统计格式无效');mediaStats=stats;if(mediaStatsError){uiText($('media-cache-state'),'');mediaStatsError=false}renderMediaStats();return true}
+  catch(error){mediaStatsError=true;uiText($('media-cache-state'),'统计读取失败：'+error.message);return false}
+  finally{mediaLoading=false;syncMediaControls()}
+}
+async function saveMediaRetention(){
+  if(mediaBusy()||mediaStats?.running)return;
+  let settings;try{settings=mediaRetentionSettings()}catch(error){say(error.message,true);return}
+  mediaSaving=true;syncMediaControls();let saved=false;
+  try{
+    await api('settings','POST',{mediaRetention:settings});saved=true;statusVersion++;
+    if(current)current.config.mediaRetention=settings;
+    mediaRetentionDirty=$('media-retention-enabled').checked!==settings.enabled||Number($('media-retention-days').value)!==settings.days;
+    await refresh();say('图片清理设置已保存');
+  }catch(error){say((saved?'设置已保存，但状态刷新失败：':'保存失败：')+error.message,true)}
+  finally{mediaSaving=false;syncMediaRetention()}
+}
+async function cleanupMedia(mode){
+  if(mediaBusy()||mediaStats?.running)return;
+  mediaCleaning=true;mediaStatsError=false;syncMediaControls();renderTasks();uiText($('media-cache-state'),'正在预览可清理图片…');
+  let completed=false;
+  try{
+    const plan=await api('media-cache/preview','POST',{mode});
+    if(!plan?.planId||!['taskCount','fileCount','bytes','protectedTaskCount'].every(key=>Number.isSafeInteger(plan[key])&&plan[key]>=0)||!['qqFileCount','bridgeFileCount'].every(key=>plan[key]===undefined||(Number.isSafeInteger(plan[key])&&plan[key]>=0)))throw Error('清理预览格式无效');
+    const qqFiles=mediaCount(plan.qqFileCount),bridgeFiles=plan.bridgeFileCount??plan.fileCount-qqFiles;
+    if(!plan.taskCount&&!qqFiles){uiText($('media-cache-state'),'没有符合条件的可清理图片；受保护任务 {count} 个。',{count:plan.protectedTaskCount});return}
+    const scope=mode==='expired'?uiTranslate('清理过期图片（已保存保留天数：{days} 天）',{days:plan.days}):uiTranslate('清空可清理缓存');
+    if(!window.confirm(uiTranslate('{scope}？\n桥接图片归档：{tasks} 个任务，{bridgeFiles} 个文件。\n隔离 QQ 原始图片：{qqFiles} 个文件。\n共删除 {files} 个文件，占用 {bytes}。\n受保护任务 {protected} 个将跳过；最近 1 小时及未结束任务引用的 QQ 原始图片也会保留。清理后相关图片无法再预览；任务文字、日常 QQ、数据库、登录数据与二维码保留。',{scope,tasks:plan.taskCount,bridgeFiles,qqFiles,files:plan.fileCount,bytes:()=>uiTranslate(mediaBytes(plan.bytes)),protected:plan.protectedTaskCount}))){uiText($('media-cache-state'),'已取消清理，未删除图片。');return}
+    uiText($('media-cache-state'),'正在清理，请稍候…');
+    const result=await api('media-cache/cleanup','POST',{planId:plan.planId});completed=true;statusVersion++;
+    for(const key of imagePreviews.keys())forgetPreview(key);
+    if(mediaStats)mediaStats={...mediaStats,lastRun:result,running:false};
+    const errors=mediaCount(result.errors);uiText($('media-cache-state'),'清理完成：清理 {tasks} 个桥接任务及 {qqFiles} 个隔离 QQ 原始图片文件，共删除 {files} 个文件，释放 {bytes}。{errors}',{tasks:result.deletedTasks,qqFiles:mediaCount(result.deletedQqFiles),files:result.deletedFiles,bytes:()=>uiTranslate(mediaBytes(result.freedBytes)),errors:()=>errors?uiTranslate(' 有 {count} 项失败，请刷新统计后核对。',{count:errors}):''});
+    renderMediaStats();await refresh(true,true);
+  }catch(error){const message=(completed?'清理已完成，但任务状态刷新失败：':'清理未确认完成：')+error.message;uiText($('media-cache-state'),message);say(message,true)}
+  finally{mediaCleaning=false;syncMediaControls();renderTasks();if(completed)await refreshMediaStats()}
+}
+const names={queued:'排队',running:'执行中',waiting:'等待确认',completed:'完成',failed:'失败',uncertain:'待核对',cancelled:'已停止／已处理'};
+const historyDayFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
+const historyTimeFormat=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function beijingToday(){const parts=Object.fromEntries(historyDayFormat.formatToParts(new Date(Date.now())).map(part=>[part.type,part.value]));return parts.year+'-'+parts.month+'-'+parts.day}
+let historyTasks=[],historyDate=beijingToday(),historyPage=1,historyTotal=0,historyTotalPages=1,historyFollowToday=true,historyDateDraft=false,historyLoaded=false,historyLoading=false,historyError='',historyVersion=0,historyController,historyPending;
+$('history-date').value=historyDate;
+function clearHistoryView(){historyVersion++;historyController?.abort();historyController=undefined;historyPending=undefined;historyTasks=[];historyTotal=0;historyTotalPages=1;historyLoaded=false;historyLoading=false;historyError='';for(const key of imagePreviews.keys())forgetPreview(key);renderTasks()}
+function renderHistoryControls(){
+  uiText($('history-summary'),historyLoaded?'{date} · 北京时间 · {mode} · 第 {page} / {pages} 页 · 共 {total} 条{state}':'{date} · 北京时间 · {mode} · 第 {page} 页{state}',{date:historyDate,mode:()=>uiTranslate(historyFollowToday?'跟随今天':'固定日期'),page:historyPage,pages:historyTotalPages,total:historyTotal,state:()=>historyLoading?uiTranslate(' · 正在查询…'):historyError?uiTranslate(' · 查询失败'):''});
+  uiText($('history-error'),historyError);
+  $('history-prev').disabled=historyLoading||!historyLoaded||historyPage<=1;
+  $('history-next').disabled=historyLoading||!historyLoaded||historyPage>=historyTotalPages;
+}
+function selectHistoryDate(date,followToday=false){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<'2000-01-01'||date>'9999-12-31'||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date){say('请选择 2000–9999 年的有效日期',true);return}
+  historyDate=date;historyPage=1;historyFollowToday=followToday;historyDateDraft=false;$('history-date').value=date;clearHistoryView();return refreshHistory();
+}
+function changeHistoryPage(page){if(historyLoading||!historyLoaded||page<1||page>historyTotalPages)return;historyPage=page;clearHistoryView();return refreshHistory()}
+function refreshHistory(force=false){
+  const today=beijingToday();
+  if(historyFollowToday&&historyDate!==today){historyDate=today;historyPage=1;if(!historyDateDraft)$('history-date').value=today;clearHistoryView()}
+  if(historyLoading&&!force)return historyPending;
+  historyController?.abort();const controller=new AbortController(),version=++historyVersion,date=historyDate,page=historyPage;
+  historyController=controller;historyLoading=true;historyError='';renderHistoryControls();
+  const pending=(async()=>{
+    try{
+      const result=await api('tasks?date='+encodeURIComponent(date)+'&page='+page,'GET',undefined,controller.signal);
+      if(version!==historyVersion||controller.signal.aborted)return;
+      if(result?.date!==date||result.timeZone!=='Asia/Shanghai'||result.page!==page||result.pageSize!==50||!Number.isSafeInteger(result.total)||result.total<0||!Number.isSafeInteger(result.totalPages)||result.totalPages<1||!Array.isArray(result.tasks)||result.tasks.length>50)throw Error('任务查询返回格式无效');
+      historyTasks=result.tasks;historyTotal=result.total;historyTotalPages=result.totalPages;historyLoaded=true;
+    }catch(error){
+      if(version!==historyVersion||controller.signal.aborted)return;
+      historyTasks=[];historyLoaded=false;historyError='查询 '+date+' 的任务失败：'+error.message+'。请重新查询。';
+    }finally{if(version===historyVersion){historyLoading=false;historyController=undefined;historyPending=undefined;renderTasks()}}
+  })();historyPending=pending;return pending;
+}
+const imagePreviews=new Map(),imageMimeTypes=new Set(['image/png','image/jpeg','image/webp','image/gif']);
+const imageList=(task,kind)=>kind==='input'?(task.attachments||[]):(task.result_images||[]);
+const imageSignature=images=>JSON.stringify(images.map(image=>[image.name,image.mimeType,image.sha256,image.size]));
+function forgetPreview(key){const entry=imagePreviews.get(key);if(!entry)return;imagePreviews.delete(key);entry.controller.abort();for(const url of entry.urls)URL.revokeObjectURL(url)}
+function syncImagePreviews(){for(const [key,entry] of imagePreviews){const task=historyTasks.find(task=>task.id===entry.taskId);if(!task||task.media_cleaned_at!=null||imageSignature(imageList(task,entry.kind))!==entry.signature)forgetPreview(key)}}
+function imageSection(task,kind){
+  if(task.media_cleaned_at!=null)return;
+  const images=imageList(task,kind),count=kind==='input'?(task.inputImageCount??images.length):images.length;if(!count)return;
+  const key=task.id+':'+kind,entry=imagePreviews.get(key),box=elem('div','','task-images');box.dataset.imageKey=key;
+  box.append(uiElem('div',kind==='input'?'输入图片 {count} 张':'生成图片 {count} 张','meta',{count}));
+  if(!images.length){box.append(uiElem('p','图片尚未完成下载或校验，暂不能预览。','muted'));return box}
+  const button=uiElem('button',entry?.loading?'取消加载':entry?.error?'重试查看图片':entry?'收起图片':'查看图片','secondary');
+  button.disabled=mediaCleaning;button.onclick=()=>{if(entry&&!entry.error){forgetPreview(key);renderTasks()}else void loadTaskImages(task.id,kind)};box.append(button);
+  if(entry?.loading)box.append(uiElem('p','正在加载已验证图片…','muted'));
+  else if(entry?.error)box.append(uiElem('p','图片加载失败：'+entry.error,'muted'));
+  else if(entry){const gallery=elem('div','','image-preview');entry.urls.forEach((url,index)=>{const figure=document.createElement('figure'),image=document.createElement('img');uiAttr(image,'alt',(kind==='input'?'输入图片':'生成图片')+' '+(index+1));image.src=url;figure.append(image,elem('figcaption',images[index].name));gallery.append(figure)});box.append(gallery)}
+  return box;
+}
+async function loadTaskImages(taskId,kind){
+  const task=historyTasks.find(task=>task.id===taskId);if(!task||task.media_cleaned_at!=null||mediaCleaning)return;
+  const images=imageList(task,kind),key=taskId+':'+kind;if(!images.length||images.length>4)return;
+  forgetPreview(key);while(imagePreviews.size>=2)forgetPreview(imagePreviews.keys().next().value);
+  const entry={taskId,kind,signature:imageSignature(images),urls:[],bytes:0,loading:true,error:'',controller:new AbortController()};imagePreviews.set(key,entry);renderTasks();
+  const urls=[];let bytes=0;
+  try{
+    for(const [index,metadata] of images.entries()){
+      const response=await fetch('/api/tasks/'+encodeURIComponent(taskId)+'/images/'+kind+'/'+index,{headers:managementHeaders(),cache:'no-store',redirect:'error',signal:entry.controller.signal});
+      if(!response.ok){const error=await response.json();throw Error(error.error||'图片读取失败')}
+      const blob=await response.blob();
+      if(!imageMimeTypes.has(blob.type)||blob.type!==metadata.mimeType||blob.size!==metadata.size||blob.size>10*1024*1024||(bytes+=blob.size)>25*1024*1024)throw Error('图片类型或大小与归档信息不一致');
+      if(entry.controller.signal.aborted||imagePreviews.get(key)!==entry)return;
+      urls.push(URL.createObjectURL(blob));
+    }
+    if(entry.controller.signal.aborted||imagePreviews.get(key)!==entry)return;
+    for(const [otherKey,other] of imagePreviews){if(otherKey!==key&&bytes+[...imagePreviews.values()].reduce((sum,value)=>sum+value.bytes,0)>32*1024*1024)forgetPreview(otherKey)}
+    entry.urls=urls.splice(0);entry.bytes=bytes;
+  }catch(error){if(imagePreviews.get(key)===entry&&!entry.controller.signal.aborted)entry.error=error.message||'图片读取失败'}
+  finally{for(const url of urls)URL.revokeObjectURL(url);if(imagePreviews.get(key)===entry)entry.loading=false;renderTasks()}
+}
+const approvalAuditOpen=new Set();
+function approvalSection(task){
+  if(!task.approvals?.length)return null;
+  const details=document.createElement('details');details.className='approval-audit';details.open=approvalAuditOpen.has(task.id);
+  details.addEventListener('toggle',()=>{if(details.open)approvalAuditOpen.add(task.id);else approvalAuditOpen.delete(task.id)});
+  details.append(uiElem('summary','权限审批记录（{count}）',undefined,{count:task.approvals.length}));
+  const states={pending:'等待审批',submitting:'正在提交审批',submitted:'审批决定已提交',closed:'审批已结束',uncertain:'审批提交结果待核对'};
+  const scopes={once:'仅本次',conversation:'当前 Antigravity 对话',global:'Antigravity 全局'};
+  const outcomes={submitted:'提交已确认',uncertain:'提交结果待核对',stale:'审批已失效'};
+  const types={command:'命令执行',unsandboxed:'沙箱外执行',read_file:'读取文件',write_file:'写入文件',read_url:'读取网页',execute_url:'浏览器操作',download_url:'下载文件',mcp:'MCP 工具'};
+  for(const a of task.approvals){
+    const row=elem('div','','approval-record');row.dataset.approvalId='A'+a.id;
+    row.append(uiElem('p','审批 {id} · {state}','meta',{id:'A'+a.id,state:()=>uiTranslate(states[a.status]||a.status)}),elem('pre',a.approval.command));
+    row.append(uiElem('p','权限类型：{type}','muted',{type:()=>uiTranslate(types[a.approval.action||'command']||a.approval.action)}));
+    if(a.approval.description)row.append(uiElem('p','请求说明：{description}','muted',{description:a.approval.description}));
+    if(a.approval.reason)row.append(uiElem('p','申请原因：{reason}','muted',{reason:a.approval.reason}));
+    if(a.approval.source)row.append(uiElem('p','子代理审批：{name} · {id}','muted',{name:a.approval.source.name,id:a.approval.source.cascadeId}),uiElem('p','当前对话授权作用于该子代理会话。','muted'));
+    if(a.approval.execution?.commandLine&&a.approval.execution.commandLine!==a.approval.command)row.append(uiElem('p','桌面执行命令记录：','muted'),elem('pre',a.approval.execution.commandLine));
+    if(a.approval.execution?.proposedCommandLine&&a.approval.execution.proposedCommandLine!==a.approval.command&&a.approval.execution.proposedCommandLine!==a.approval.execution.commandLine)row.append(uiElem('p','桌面拟执行命令：','muted'),elem('pre',a.approval.execution.proposedCommandLine));
+    if(a.approval.shell)row.append(uiElem('p','执行环境：{shell}','muted',{shell:a.approval.shell}));
+    if(a.approval.cwd)row.append(uiElem('p','工作目录：{cwd}','muted',{cwd:a.approval.cwd}));
+    if(a.decision){
+      row.append(uiElem('p',a.decision.allow?'允许 · {scope}':'拒绝 · {reason}',undefined,{scope:()=>a.decision.allow?uiTranslate(scopes[a.decision.scope]||a.decision.scope):'',reason:()=>a.decision.reason||uiTranslate('未填写替代说明')}));
+      row.append(uiElem('p','审批人：{actor} · 决定时间：{date}','muted',{actor:a.actorId||'—',date:a.decidedAt?historyTimeFormat.format(new Date(a.decidedAt)):'—'}));
+    }else row.append(uiElem('p','尚无 QQ 审批决定','muted'));
+    if(a.approval.scopes.some(scope=>scope!=='once'))row.append(uiElem('p','持久授权规则：{rule}','muted',{rule:a.approval.rule}));
+    row.append(uiElem('p','提交结果：{outcome}','muted',{outcome:()=>uiTranslate(outcomes[a.outcome]||'尚未提交')}));
+    details.append(row);
+  }
+  return details;
+}
+function renderTasks(){
+  syncImagePreviews();renderHistoryControls();$('tasks').replaceChildren();
+  for(const t of historyTasks){const box=elem('div','','task');box.append(uiElem('div','{date}（北京时间） · {id} · {source} · {status}','meta',{date:historyTimeFormat.format(new Date(t.created_at)),id:t.id.slice(0,8),source:t.source,status:()=>uiTranslate(names[t.status]||t.status)}),elem('pre',t.prompt));if(t.persona_rule)box.append(uiElem('p','本轮人设：{name} · 版本 {version}','meta',{name:t.persona_rule.name,version:t.persona_rule.version}));const approval=approvalSection(t);if(approval)box.append(approval);if(t.media_cleaned_at!=null)box.append(uiElem('p','图片缓存已清理','muted'));const input=imageSection(t,'input');if(input)box.append(input);if(t.result){const d=document.createElement('details');d.open=true;d.append(uiElem('summary','回复'),elem('pre',t.result));box.append(d)}const output=imageSection(t,'output');if(output)box.append(output);for(const [label,files] of [['收到文件',t.files],['生成文件',t.result_files]])for(const file of files||[])box.append(uiElem('p','{label} · {name} · {bytes}','muted',{label:()=>uiTranslate(label),name:file.name,bytes:mediaBytes(file.size)}));if(t.error)box.append(uiElem('pre',t.error));for(const d of t.deliveries||[])if(d.status!=='sent')box.append(uiElem('pre','QQ 回传状态：{status} {error}',undefined,{status:()=>uiTranslate(d.status),error:()=>uiTranslate(d.error||'')}));if(['queued','running','waiting','uncertain'].includes(t.status)){const b=uiElem('button',t.status==='uncertain'?'已核对桌面，标记已处理':'停止任务','secondary');b.onclick=()=>act(()=>api('tasks/'+t.id+'/cancel','POST',{}));box.append(b)}$('tasks').append(box)}if(!historyTasks.length)$('tasks').append(uiElem('p',historyLoading?'正在加载所选日期的任务…':historyError?'任务未加载，请重试查询。':historyLoaded?(historyTotal?'此页暂无任务，请返回上一页。':'该日暂无任务。'):'请选择日期查询任务。','muted'));
+}
+window.addEventListener('pagehide',()=>{historyVersion++;historyController?.abort();for(const key of imagePreviews.keys())forgetPreview(key)});
+async function refresh(includeHistory=true,forceHistory=false){const version=statusVersion,next=await api('status');if(version!==statusVersion)return;current=next;if(current.qq.connectionCount&&!qqLoggingOut&&!current.qq.loggingOut)qqLogoutSucceeded=false;const c=current.config;$('status').replaceChildren(uiElem('span',c.enabled?'桥接已启用':'桥接已暂停','pill '+(c.enabled?'good':'')),uiElem('span',current.qq.connectionCount?'QQ 已连接':'QQ 未连接','pill '+(current.qq.connectionCount?'good':'bad')),uiElem('span','待核对任务 {count}','pill',{count:current.bridge.blockers.length}));
+syncQrState();
+syncMediaRetention();
+if(!initialized){$('owners').value=c.allowedUserIds.join(',');$('groups').value=c.allowedGroupIds.join(',');$('endpoints').value=c.endpoints.join('\n');if(!receiptDirty)$('reply-on-receipt').checked=c.replyOnReceipt??false;if(!typingDirty)$('typing-indicator').checked=c.typingIndicator??true;$('persona').value=c.persona||'';$('group-probability').value=(c.groupReply?.probability??0)*100;$('group-cooldown').value=c.groupReply?.cooldownSeconds??60;for(const [id,policy] of Object.entries(c.groupOverrides||{}))addGroupOverride(id,policy);renderGeneration(c.generation||{});initialized=true}
+if(!debounceDirty)$('private-debounce').value=String(c.privateDebounceMs??0);
+uiText($('debounce-saved'),c.privateDebounceMs?'已保存：最后一条私聊消息后等待 {seconds} 秒':'已保存：关闭私聊合并',{seconds:(c.privateDebounceMs??0)/1000});
+uiText($('typing-saved'),(c.typingIndicator??true)?'已保存：显示私聊输入状态':'已保存：不显示私聊输入状态');
+uiText($('receipt-saved'),(c.replyOnReceipt??false)?'已保存：发送私聊排队提示':'已保存：不发送私聊排队提示');
+syncGenerationControls();uiText($('generation-saved'),c.generation?.model?'已保存：{model} · {level}':'已保存：跟随桌面',{model:c.generation?.model,level:()=>c.generation?.thinkingLevel||uiTranslate('该模型的桌面默认等级')});
+uiText($('binding'),c.desktop?'运行窗口：{window} · 本地联调会话：{conversation}':'QQ 桥接自动选择运行窗口；尚未选择本地联调会话',{window:c.desktop?.targetTitle,conversation:c.desktop?.conversationTitle});uiText($('toggle'),c.enabled?'暂停桥接':'启用桥接');
+syncPersonaLibrary();syncBackupControls();renderSessions();if(!$('qq-sessions').hidden)void refreshPrivateHistories();
+renderTasks();if(includeHistory)await refreshHistory(forceHistory)}
+async function act(fn){try{await fn();await refresh(true,true);say('操作完成')}catch(e){say(e.message,true)}}
+let qrUrl,qrLoading=false,qrWasConnected=false,qqLoggingOut=false,qqWasLoggingOut=false,qqLogoutSucceeded=false,qqLogoutError='';
+const qqLogoutBusy=()=>qqLoggingOut||Boolean(current?.qq.loggingOut);
+const qqUnfinished=()=>Boolean(current?.bridge.activeTaskId||current?.bridge.blockers?.length||globallyUnfinished(true));
+function clearQr(){if(qrUrl){URL.revokeObjectURL(qrUrl);qrUrl=undefined}$('qr').removeAttribute('src');$('qr').style.display='none'}
+function syncQrState(){
+  const connected=Boolean(current?.qq.connectionCount),busy=qqLogoutBusy(),unfinished=qqUnfinished();
+  $('show-qr').disabled=$('refresh-qr').disabled=qrLoading||busy||connected;
+  $('logout-qq').disabled=qrLoading||busy||!current?.qq.logoutAvailable||unfinished;
+  uiText($('logout-qq'),busy?'正在退出 QQ…':'退出 QQ 登录');
+  uiText($('qq-logout-state'),qqLogoutError||(!current?.qq.logoutAvailable?'当前接入端不支持在此页面退出，请在接入端自身界面操作。':unfinished?'请先处理所有排队、运行和待核对任务。':''));
+  if(busy){clearQr();uiText($('qr-state'),'正在退出 QQ 登录，请稍候…')}
+  else if(qqLogoutSucceeded){clearQr();uiText($('qr-state'),'QQ 已退出，请刷新二维码重新登录；桥接已暂停。')}
+  else if(connected){clearQr();uiText($('qr-state'),'QQ 已连接，无需扫码。')}
+  else if(qrWasConnected||qqWasLoggingOut){clearQr();uiText($('qr-state'),'QQ 未连接；如登录已失效，可显示或刷新二维码。')}
+  qrWasConnected=connected;qqWasLoggingOut=busy;
+}
+async function logoutQQ(){
+  if(qrLoading||qqLogoutBusy())return;
+  if(!current?.qq.logoutAvailable||qqUnfinished()){say(!current?.qq.logoutAvailable?'当前接入端不支持在此页面退出':'请先处理所有未完成任务，再退出 QQ 登录',true);return}
+  qqLoggingOut=true;qqLogoutSucceeded=false;qqLogoutError='';statusVersion++;syncQrState();
+  try{
+    const result=await api('qq/logout','POST',{});
+    if(result?.ok!==true)throw Error('退出接口未确认成功，请检查 QQ 接入端状态');
+    qqLogoutSucceeded=true;statusVersion++;
+    try{await refresh()}catch(error){qqLogoutError='已确认退出，但管理页状态刷新失败：'+error.message;say(qqLogoutError,true);return}
+    say('QQ 已退出，桥接已暂停。');
+  }catch(error){qqLogoutError='退出失败：'+error.message;statusVersion++;await refresh().catch(()=>{});say(qqLogoutError,true)}
+  finally{qqLoggingOut=false;syncQrState()}
+}
+async function loadQr(renew=false){
+  if(qrLoading||qqLogoutBusy()||current?.qq.connectionCount){syncQrState();return}
+  qqLogoutSucceeded=false;qqLogoutError='';qrLoading=true;syncQrState();
+  $('qr').style.display='none';uiText($('qr-state'),renew?'正在刷新…':'正在加载二维码…');
+  try{
+    if(renew){const result=await api('qq/refresh','POST',{});if(result?.ok!==true)throw Error('刷新接口未确认成功，请稍后重试')}
+    const r=await fetch('/api/qq/qr',{headers:managementHeaders()});
+    if(!r.ok){const d=await r.json();throw Error(d.error)}
+    const blob=await r.blob();if(current?.qq.connectionCount||qqLogoutBusy())return;
+    if(qrUrl)URL.revokeObjectURL(qrUrl);
+    qrUrl=URL.createObjectURL(blob);$('qr').src=qrUrl;
+    await $('qr').decode();
+    if(current?.qq.connectionCount||qqLogoutBusy())return;
+    $('qr').style.display='block';uiText($('qr-state'),'请用手机 QQ 扫描；失效时点击刷新。');
+  }catch(e){
+    clearQr();if(current?.qq.connectionCount||qqLogoutBusy())return;
+    const message='二维码加载失败：'+e.message;uiText($('qr-state'),message);throw Error(message);
+  }finally{qrLoading=false;syncQrState()}
+}
+$('show-qr').onclick=()=>act(()=>loadQr());$('refresh-qr').onclick=()=>act(()=>loadQr(true));
+$('logout-qq').onclick=logoutQQ;
+$('save').onclick=()=>act(()=>api('settings','POST',{allowedUserIds:$('owners').value.split(/[,，\s]+/).filter(Boolean),allowedGroupIds:$('groups').value.split(/[,，\s]+/).filter(Boolean),endpoints:$('endpoints').value.split(/\s+/).filter(Boolean)}));
+$('add-group-override').onclick=()=>{try{addGroupOverride('',{probability:numericSetting($('group-probability'),'回复概率',100)/100,cooldownSeconds:numericSetting($('group-cooldown'),'冷却秒数',86400)})}catch(e){say(e.message,true)}};
+let globalPersonaVersion=0;
+$('save-global-persona').onclick=()=>{
+  const persona=$('persona').value,version=globalPersonaVersion;
+  return act(async()=>{
+    await api('settings','POST',{persona});statusVersion++;
+    uiText($('global-persona-state'),version===globalPersonaVersion?'全局人设已保存，从下一轮生效。':'已保存提交的全局人设；编辑框中的新修改尚未保存。');
+  });
+};
+$('save-group-settings').onclick=()=>act(()=>api('settings','POST',groupSettings()));
+$('persona-library').onchange=()=>{personaEditorVersion++;syncPersonaLibrary()};$('persona-name').oninput=$('persona-content').oninput=()=>{personaEditorVersion++;syncPersonaLibrary()};
+$('persona').oninput=()=>{globalPersonaVersion++;uiText($('global-persona-state'),'全局人设有未保存的修改。')};
+$('copy-persona-to-global').onclick=copyPersonaToGlobal;
+$('load-persona').onclick=loadPersona;$('create-persona').onclick=()=>savePersonaLibrary();$('update-persona').onclick=()=>savePersonaLibrary(true);$('delete-persona').onclick=deletePersonaLibrary;
+$('private-debounce').onchange=()=>{debounceDirty=true};
+$('save-debounce').onclick=()=>act(async()=>{
+  const selected=$('private-debounce').value;
+  await api('settings','POST',{privateDebounceMs:Number(selected)});
+  statusVersion++;
+  if($('private-debounce').value===selected)debounceDirty=false;
+});
+$('reply-on-receipt').onchange=()=>{receiptDirty=true};
+$('typing-indicator').onchange=()=>{typingDirty=true};
+$('save-typing').onclick=()=>act(()=>api('settings','POST',{typingIndicator:$('typing-indicator').checked}));
+$('save-receipt').onclick=()=>act(()=>api('settings','POST',{replyOnReceipt:$('reply-on-receipt').checked}));
+$('load-generation').onclick=()=>act(loadGeneration);
+$('generation-model').onchange=()=>{const draft=generationDraft();if(!draft.model)draft.thinkingLevel='';renderGeneration(draft)};
+$('generation-thinking').onchange=()=>renderGeneration(generationDraft());
+$('save-generation').onclick=()=>act(()=>api('settings','POST',{generation:generationSettings()}));
+$('media-retention-enabled').onchange=$('media-retention-days').oninput=()=>{mediaRetentionDirty=true;syncMediaRetention()};
+$('save-media-retention').onclick=saveMediaRetention;
+$('refresh-media-cache').onclick=()=>refreshMediaStats();
+$('export-database').onclick=exportDatabase;$('cancel-database-export').onclick=cancelDatabaseExport;
+$('cleanup-media-expired').onclick=()=>cleanupMedia('expired');$('cleanup-media-all').onclick=()=>cleanupMedia('all');
+$('discover').onclick=()=>act(async()=>{targets=await api('discover');$('targets').replaceChildren();targets.forEach((t,i)=>{const o=elem('option',t.title+' — '+t.endpoint);o.value=i;$('targets').append(o)});if(!targets.length)throw Error('未找到桌面调试窗口，请使用带调试端口的启动脚本')});
+$('bind').onclick=()=>act(()=>{const t=targets[Number($('targets').value)];if(!t)throw Error('请先扫描并选择窗口');return api('bind','POST',{endpoint:t.endpoint,targetId:t.id})});
+$('unbind').onclick=()=>act(()=>api('unbind','POST',{}));$('toggle').onclick=()=>act(()=>api('settings','POST',{enabled:!current.config.enabled}));
+$('snapshot').onclick=()=>act(async()=>{const s=await api('snapshot');uiText($('desktop-state'),'{title}\n{state}{draft}{error}',{title:()=>s.conversationTitle||uiTranslate('未知会话'),state:()=>uiTranslate(s.busy?'生成中':s.waiting?'等待确认':'空闲'),draft:()=>s.draft?uiTranslate(' · 有未发送草稿'):'',error:()=>s.error?'\n'+uiTranslate(s.error):''})});
+$('history-date').oninput=()=>{historyDateDraft=true};$('history-date').onkeydown=event=>{if(event.key==='Enter')void selectHistoryDate($('history-date').value)};
+$('history-query').onclick=()=>selectHistoryDate($('history-date').value);$('history-today').onclick=()=>selectHistoryDate(beijingToday(),true);
+$('history-prev').onclick=()=>changeHistoryPage(Math.min(historyPage-1,historyTotalPages));$('history-next').onclick=()=>changeHistoryPage(historyPage+1);
+$('test').onclick=()=>act(async()=>{await api('test','POST',{prompt:$('prompt').value});$('prompt').value=''});$('refresh').onclick=async()=>{try{await refresh(true,true);if(!historyError)say('任务记录已刷新')}catch(error){say(error.message,true)}};
+renderTasks();refresh(false).then(()=>{void refreshHistory();void refreshMediaStats();if(!current.qq.connectionCount)return loadQr()}).catch(e=>say(e.message,true));setInterval(()=>refresh().then(()=>{if(!mediaBusy()&&Date.now()-mediaStatsAt>=30000)void refreshMediaStats()}).catch(e=>say(e.message,true)),3000);
+</script>

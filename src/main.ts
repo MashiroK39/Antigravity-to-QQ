@@ -1,0 +1,48 @@
+import { resolve } from 'node:path';
+import { loadConfig, dataDir } from './config.js';
+import { Store } from './store.js';
+import { OneBotServer } from './onebot.js';
+import { DesktopBridge } from './desktop.js';
+import { Coordinator } from './coordinator.js';
+import { managementServer } from './server.js';
+import { MediaStore } from './media.js';
+import { FileStore } from './files.js';
+import { MediaMaintenance } from './media-maintenance.js';
+import { closeMermaidRenderer } from './mermaid-renderer.js';
+import { resolveRuntimeSettings } from './runtime-config.js';
+import { DatabaseBackups } from './database-backup.js';
+import { GroupGuard } from './group-guard.js';
+
+const config=loadConfig();
+const runtime=resolveRuntimeSettings(config,process.cwd());
+const store=new Store(resolve(dataDir,'bridge.sqlite'));
+const recovered=store.recover();
+for(const session of store.listSessions())if(session.kind==='group'&&session.binding)store.guardGroupConversation(session.binding);
+const groupGuard=new GroupGuard(resolve(dataDir,'bridge.sqlite'));
+await groupGuard.start().catch(()=>console.warn('[group-guard] Native protection unavailable; QQ group tasks will be refused.'));
+const qq=new OneBotServer({host:'127.0.0.1',port:config.onebotPort,token:config.onebotToken});
+const desktop=new DesktopBridge({timeoutMs:config.timeoutMs,pollMs:1000,groupGuard});
+const coordinator=new Coordinator(config,store,qq,desktop,{media:new MediaStore({rootDir:process.cwd(),qqCacheRoots:runtime.qqCacheRoots}),files:new FileStore(process.cwd(),runtime.qqCacheRoots)});
+const cache=new MediaMaintenance(config,store,()=>({activeTaskId:coordinator.getStatus().activeTaskId,qqBusy:qq.getStatus().pendingRequests>0,selfIds:qq.getStatus().selfIds}));
+const backups=new DatabaseBackups(store);
+await backups.start().catch(()=>console.warn('[backup] Temporary snapshot cleanup is unavailable.'));
+const server=managementServer(config,coordinator,undefined,undefined,undefined,cache,backups);
+qq.on('warning',(event:{reason:string})=>console.warn('[onebot]',event.reason));
+qq.on('connection',()=>console.log('[onebot] connection state changed'));
+await qq.start();
+await new Promise<void>((resolve,reject)=>{server.once('error',reject); server.listen(config.port,'127.0.0.1',()=>{server.off('error',reject);resolve();});});
+console.log(`Bridge listening on http://127.0.0.1:${config.port}; OneBot port ${config.onebotPort}. Open with scripts/open-dashboard.ps1.`);
+if(recovered) console.warn(`${recovered} interrupted task(s) require manual review.`);
+void coordinator.pump();
+coordinator.startReplyMonitoring();
+cache.start();
+let closing=false;
+async function shutdown() {
+  if(closing) return; closing=true;
+  server.close();
+  await Promise.all([cache.stop(),backups.close()]);
+  await coordinator.shutdown(); await desktop.close(); await qq.close();
+  await closeMermaidRenderer();
+  store.close();
+}
+process.on('SIGINT',()=>{void shutdown();}); process.on('SIGTERM',()=>{void shutdown();});

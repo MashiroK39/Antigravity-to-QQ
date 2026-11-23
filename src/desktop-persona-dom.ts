@@ -1,0 +1,33 @@
+import {inspectDesktopDom} from './desktop-dom.js';
+import type {PersonaRule} from './persona-rules.js';
+
+/** Verify native discovery, scope and bytes before selecting an actual @rules menu entry. */
+export function personaCatalogExpression(rule:PersonaRule):string {
+  return `(async()=>{
+    const response=await fetch('/exa.language_server_pb.LanguageServerService/GetAllRules',{method:'POST',headers:{'Content-Type':'application/json','Connect-Protocol-Version':'1','x-codeium-csrf-token':window.__APP_CONFIG__?.csrfToken},body:JSON.stringify({workspaceUris:[]})});
+    if(!response.ok)throw new Error('无法读取 Antigravity 原生规则目录，未发送。');
+    const rules=(await response.json()).memories;
+    if(!Array.isArray(rules))throw new Error('Antigravity 原生规则接口不兼容，未发送。');
+    const matches=rules.filter(r=>r.scope?.projectScope?.filePath===${JSON.stringify(rule.fileName)});
+    if(matches.length!==1)return false;
+    const found=matches[0],scope=found.scope.projectScope;
+    if(scope.absoluteFilePath!==${JSON.stringify(rule.uri)}||scope.trigger!=='CORTEX_MEMORY_TRIGGER_MANUAL'||found.textMemory?.content?.trim()!==${JSON.stringify(rule.body.trim())})throw new Error('Antigravity 人设规则路径、内容或触发方式不匹配，未发送。');
+    return true;
+  })()`;
+}
+
+export function selectPersonaRuleExpression(key:string,rule:PersonaRule,attachments:string[],expectedDraft=''):string {
+  return `(()=>{
+    const __name=value=>value;
+    const state=(${inspectDesktopDom.toString()})(true);
+    if(!state.supported||state.conversationKey!==${JSON.stringify(key)}||state.busy||state.waiting||state.error||state.untrackedAttachments||JSON.stringify(state.attachments.map(a=>a.key))!==${JSON.stringify(JSON.stringify(attachments))}||state.attachments.some(a=>!a.ready))throw new Error('人设选择期间桌面状态改变，未发送。');
+    const input=document.querySelector('[data-testid="agent-input-box"] [data-lexical-editor="true"][aria-label="Message input"]');
+    if(!input||document.activeElement!==input)throw new Error('人设输入框焦点改变，未发送。');
+    const tokens=[...input.querySelectorAll('[data-uri]')];
+    if(tokens.length)return tokens.length===1&&tokens[0].getAttribute('data-uri')===${JSON.stringify('rule:'+encodeURIComponent(rule.fileName))}&&state.draft===${JSON.stringify(expectedDraft)};
+    if(state.draft!==${JSON.stringify((expectedDraft?expectedDraft+' ':'')+'@rules:'+rule.fileName)})throw new Error('人设选择草稿改变，未发送。');
+    const rows=[...document.querySelectorAll('[role="listbox"] [role="option"]')].filter(row=>row.querySelector('[data-testid="menu-option-label"]')?.textContent?.trim()===${JSON.stringify(rule.fileName)}&&row.querySelector('[data-testid="menu-option-description"]')?.textContent?.trim()===${JSON.stringify(rule.body.trim())});
+    if(rows.length!==1)return false;
+    rows[0].querySelector('[data-testid="menu-option-label"]').click();return false;
+  })()`;
+}
