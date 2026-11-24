@@ -5,7 +5,7 @@ import { renderAsync } from '@resvg/resvg-js';
 
 const highlighter = createLowlight(common);
 const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
-const columns = 56, rowsPerPage = 30;
+const columns = 80, rowsPerPage = 60;
 const ink = '#182538';
 const palette: Record<string,string> = {
   keyword: '#7634a0', literal: '#844096', type: '#005f79', built_in: '#005f79',

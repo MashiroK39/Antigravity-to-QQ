@@ -9,7 +9,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
     "test": "tsx --test tests/*.test.ts",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "doctor": "node --import tsx scripts/doctor.mjs"
   },
   "engines": {
     "node": ">=24.0.0"

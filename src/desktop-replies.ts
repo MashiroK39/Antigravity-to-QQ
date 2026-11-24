@@ -41,7 +41,7 @@ export function structuredReplySource(raw: ConversationReplies, turn: number, pr
     from=start+caption.length;
     previews.push({start,end:from,preview:true});
   }
-  const visible=[...replySpans(rendered).filter(s=>!previews.some(p=>p.start<=s.start && s.end<=p.end)),...previews].sort((a,b)=>a.start-b.start);
+  const visible=[...replySpans(rendered,true).filter(s=>!previews.some(p=>p.start<=s.start && s.end<=p.end)),...previews].sort((a,b)=>a.start-b.start);
   if (spans.filter(s=>'table' in s).length !== visible.filter(s=>'table' in s).length) return fallback;
   if (!spans.length || (visible.length && (spans.length !== visible.length ||
       visible.some((span, i) => {

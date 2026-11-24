@@ -51,11 +51,11 @@ test('nested fences protect literal backticks, XML and math; a long code block i
   assert.deepEqual(parts[0],{text:'示例 x\n'});
   assert.deepEqual(parts.at(-1),{text:'\n结果 x²'});
   const images = parts.filter(s => 'png' in s);
-  assert.equal(images.length,3);
+  assert.equal(images.length,2);
   for (const image of images) {
     assert.equal(image.png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
-    assert.ok(image.png.readUInt32BE(16) <= 1100);
-    assert.ok(image.png.readUInt32BE(20) <= 1400);
+    assert.ok(image.png.readUInt32BE(16) <= 1450);
+    assert.ok(image.png.readUInt32BE(20) <= 2604);
   }
   assert.equal(packReply(parts)[0].text,'示例 x\n'+src+'\n结果 x²');
 });
@@ -67,7 +67,26 @@ test('bubble-sort reply delivers its code image, then readable complexity bullet
   const [title,image,list] = await formatReply(source);
   assert.deepEqual(title,{text:'冒泡排序\n'});
   assert.ok('png' in image && image.source.includes('return x ** 2'));
-  assert.deepEqual(list,{text:'\n\n• 平均 / 最坏时间复杂度：O(n²)\n• 最好时间复杂度：O(n)（已有序）\n• 空间复杂度：O(1)'});
+  assert.deepEqual(list,{text:'\n• 平均 / 最坏时间复杂度：O(n²)\n• 最好时间复杂度：O(n)（已有序）\n• 空间复杂度：O(1)'});
+});
+
+test('indented native display lists stay text while actual Markdown indentation and fenced code remain code',async()=>{
+  const display='1. 例句\n\n    • First example\n\n    • Second example\n\n2. 下一项';
+  assert.equal(replySpans(display,true).filter(span=>'code' in span).length,0);
+  assert.ok((await formatReply(display,true)).every(part=>'text' in part));
+  assert.equal(replySpans('    def f():\n        return 1').filter(span=>'code' in span).length,1);
+  const fenced='```python\ndef f():\n\n\n    return 1\n```',parts=await formatReply(fenced,true);
+  assert.equal(parts.length,1);assert.ok('png' in parts[0]);assert.equal(parts[0].source,fenced);
+});
+
+test('excess paragraph gaps and text/image boundary gaps shrink without changing code blank lines or inline spacing',async()=>{
+  assert.deepEqual(await formatReply('开头\n\n\n\n第二段'),[{text:'开头\n\n第二段'}]);
+  assert.deepEqual(await formatReply('开头\n\n  \n\n第二段',true),[{text:'开头\n\n第二段'}]);
+  const code='```python\ndef f():\n\n\n    return 1\n```';
+  for(const desktop of [false,true]){
+    const parts=await formatReply('开头\n\n\n'+code+'\n\n\n结束',desktop);
+    assert.deepEqual(parts[0],{text:'开头\n'});assert.deepEqual(parts.at(-1),{text:'\n结束'});assert.ok('png' in parts[1]);assert.equal(parts[1].source,code);
+  }
 });
 
 test('formatting around media, escaped punctuation and literal code stay distinguishable', async () => {
@@ -93,7 +112,7 @@ test('very long lines wrap, unknown languages render, oversized blocks fall back
   const block = '~~~unknown\n\t' + '宽'.repeat(90) + '\n~~~';
   const [part] = await formatReply(block);
   assert.ok('png' in part);
-  assert.ok(part.png.readUInt32BE(16) <= 1100 && part.png.readUInt32BE(20) >= 84+4*42);
+  assert.ok(part.png.readUInt32BE(16) <= 1450 && part.png.readUInt32BE(20) >= 84+3*42);
   const large = '```text\n' + 'a'.repeat(40001) + '\n```';
   assert.deepEqual(await formatReply(large+'\n值 $x_2$'), [{text:large+'\n值 x₂'}]);
 });
@@ -185,12 +204,12 @@ test('QQ keeps a table including all cell formulas in one PNG between surroundin
   const parts = await formatReply(source);
   assert.equal(parts.length,3);
   const [before,image,after] = parts;
-  assert.deepEqual(before,{text:'排序算法\n\n'});
-  assert.deepEqual(after,{text:'\n\n表后 x²'});
+  assert.deepEqual(before,{text:'排序算法\n'});
+  assert.deepEqual(after,{text:'\n表后 x²'});
   assert.ok('png' in image && image.source === table);
   assert.equal(image.png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
   assert.equal(packReply(parts).length,1);
-  assert.equal(packReply(parts)[0].text,source.replace('$x^2$','x²'));
+  assert.equal(packReply(parts)[0].text,'排序算法\n'+table+'\n表后 x²');
 });
 
 test('cell contents preserve escaped pipes, inline code, TeX, links, line breaks and empty cells', () => {

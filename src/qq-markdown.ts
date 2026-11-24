@@ -31,7 +31,7 @@ export function qqMarkdownPieces(source: string, spans: ReplySpan[], desktopText
         if (!/[$\s]|\\[([]|\\begin\{/.test(body)) return raw;
         literals?.add(body);
         return body;
-      }) : piece);
+      }).replace(/\r\n/g,'\n').replace(/\n(?:[ \t]*\n){2,}/g,'\n\n') : piece);
   }
   if (!source.trim() || (!spans.length && !/[\\`*_#~[<>&|!:\n-]|^\s*\d+[.)]\s/.test(source))) return original;
   const prefix = '\uE000' + randomUUID() + ':';
@@ -62,7 +62,7 @@ export function qqMarkdownPieces(source: string, spans: ReplySpan[], desktopText
         const start = node.position!.start.offset!;
         if (previousEnd !== undefined) {
           const gap = masked.slice(previousEnd,start).match(/\r\n?|\n/g);
-          result += gap?.join('') || '\n';
+          result += gap?.length&&gap.length>1?'\n\n':'\n';
         }
         result += value;
         previousEnd = node.position!.end.offset!;

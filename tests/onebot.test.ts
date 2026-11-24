@@ -497,7 +497,7 @@ test('code, prose, a formula and a math table travel in order in one acknowledge
   assert.deepEqual(middle,{type:'text',data:{text:'\nmatrix '}});
   assert.equal(image.type,'image');
   assert.match(image.data.file,/^base64:\/\/iVBORw0KGgo/);
-  assert.deepEqual(after,{type:'text',data:{text:' after\n\n'}});
+  assert.deepEqual(after,{type:'text',data:{text:' after\n'}});
   assert.equal(table.type,'image');
   assert.match(table.data.file,/^base64:\/\/iVBORw0KGgo/);
   client.send(JSON.stringify({status:'ok',retcode:0,data:{message_id:321},echo:payload.echo}));

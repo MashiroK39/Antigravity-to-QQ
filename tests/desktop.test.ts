@@ -83,7 +83,7 @@ test('public closed disclosures include their bodies and nested checklist states
     assert.doesNotMatch(message.text,/私有|内部|工具|<details>/);
     assert.equal(message.text.split('【判断依据】').length,2);
     assert.equal(publicBody.querySelectorAll('details[open]').length,0);
-    assert.deepEqual(await formatReply(message.text,true),[{text:message.text}]);
+    assert.deepEqual(await formatReply(message.text,true),[{text:message.text.replace(/\n{3,}/g,'\n\n')}]);
   } finally { dom.window.close(); }
 });
 
@@ -159,6 +159,44 @@ test('rendered desktop lists and links preserve bullets, numbers, targets and li
       '<ol start="5"><li><a href="https://example.org/test">参考</a></li></ol>';
     assert.equal(inspect(dom).messages[1].text, '• 复杂度 O(1)\n• **字面量**\n5. 参考（https://example.org/test）');
   } finally { dom.window.close(); }
+});
+
+test('HTML layout indentation does not introduce blank lines, detached numbering or fake code in nested lists', async()=>{
+  const dom=documentFixture();
+  try {
+    dom.window.document.querySelector('[data-message-id="old-assistant"]')!.innerHTML=`<p>语法说明</p>
+      <ol>
+        <li>
+          <p><strong>名词作宾补</strong>（身份）</p>
+          <ul>
+            <li><p>We elected him monitor.</p></li>
+            <li><p>They named the baby Tom.</p></li>
+          </ul>
+        </li>
+        <li>
+          <p>形容词作宾补</p>
+          <ul><li><p>The news made me happy.</p></li></ul>
+        </li>
+      </ol><p>结尾</p>`;
+    const reply=inspect(dom).messages[1].text;
+    assert.match(reply,/1\. 名词作宾补（身份）/);assert.match(reply,/2\. 形容词作宾补/);
+    const {formatReply}=await import('../src/reply-math.js'),parts=await formatReply(reply,true);
+    assert.ok(parts.every(part=>'text' in part));const output=parts.map(part=>'text' in part?part.text:'').join('');
+    assert.match(output,/  • We elected him monitor\./);assert.ok(!/\n(?:[ \t]*\n){2,}/.test(output));
+  }finally{dom.window.close();}
+});
+
+test('HTML whitespace cleanup preserves inline separation, code blank lines, TeX comments and Mermaid source',()=>{
+  const dom=documentFixture();
+  try {
+    const tex='a% keep this newline\n+b',diagram='flowchart TD\n  A --> B\n  B --> C';
+    dom.window.document.querySelector('[data-message-id="old-assistant"]')!.innerHTML='<p><strong>Hello</strong>\n  <em>world</em></p><pre><code>def f():\n\n\n    return 1\n</code></pre>'+
+      '<span class="katex"><annotation encoding="application/x-tex">'+tex+'</annotation></span><div class="mermaid">'+diagram+'</div><p>结束</p>';
+    const reply=inspect(dom).messages[1].text;assert.match(reply,/Hello world/);
+    const code=replySpans(reply,true).find(span=>'code' in span);assert.ok(code&&'code' in code);assert.equal(code.code,'def f():\n\n\n    return 1');
+    const math=replySpans(reply,true).find(span=>'tex' in span);assert.ok(math&&'tex' in math);assert.equal(math.tex,tex);
+    const mermaid=replySpans(reply,true).find(span=>'code' in span&&span.language==='mermaid');assert.ok(mermaid&&'code' in mermaid);assert.equal(mermaid.code,diagram);
+  }finally{dom.window.close();}
 });
 
 test('merged desktop tables retain both span axes, row groups, math and code through QQ delivery', async () => {

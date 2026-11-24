@@ -164,6 +164,20 @@ export function inspectDesktopDom(allowHome = false): DomSnapshot {
     });
     if(role==='user')clone.querySelectorAll('[data-uri^="rule:"]').forEach(n=>n.remove());
     clone.querySelectorAll(privateContent+', style, script, [class*="feedback"], footer').forEach(child => child.remove());
+    if(role==='assistant') {
+      // A detached clone exposes HTML formatting whitespace as textContent rather
+      // than the browser's collapsed display text. Remove layout indentation before
+      // inserting our own paragraph/list boundaries; literal code stays untouched.
+      const walker=document.createTreeWalker(clone,4 /* SHOW_TEXT */),leaves:Node[]=[];
+      for(let item=walker.nextNode();item;item=walker.nextNode())leaves.push(item);
+      const block=(item:Node|null)=>item?.nodeType===1&&/^(?:P|DIV|UL|OL|LI|PRE|TABLE|THEAD|TBODY|TR|TD|TH|BLOCKQUOTE|H[1-6]|DETAILS|SUMMARY|BR|HR)$/.test(item.nodeName);
+      for(const item of leaves) {
+        if(item.parentElement?.closest('pre,code,.whitespace-pre-wrap,[style*="white-space"],.katex-display,.katex,mjx-container,math,svg,.mermaid,.mermaid-container,[data-mermaid-source],[data-testid="mermaid-diagram"],[data-language="mermaid" i]'))continue;
+        const value=item.nodeValue??'';if(!/[\r\n]/.test(value))continue;
+        item.nodeValue=value.trim()?value.replace(/[ \t]*\r?\n[ \t]*/g,' ')
+          : !item.previousSibling||!item.nextSibling||block(item.previousSibling)||block(item.nextSibling)||item.parentElement?.matches('ul,ol')?'':' ';
+      }
+    }
     const taskItems = new Set<Element>();
     for (const fold of clone.querySelectorAll('details')) {
       const summary = fold.querySelector(':scope > summary');

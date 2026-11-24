@@ -58,7 +58,7 @@ export function formulaSpans(text: string): FormulaSpan[] {
   return spans;
 }
 
-export function replySpans(text: string): ReplySpan[] {
+export function replySpans(text: string, desktopText = false): ReplySpan[] {
   const formulas = formulaSpans(text);
   const spans: ReplySpan[] = [...formulas];
   const maybeTable = /\||<table[\s>]|(?:^|\n) {0,3}(?::-+|-+:)/i.test(text);
@@ -70,7 +70,10 @@ export function replySpans(text: string): ReplySpan[] {
     const start = node.position?.start.offset, end = node.position?.end.offset;
     if (start === undefined || end === undefined) return;
     if (node.type === 'code') {
-      spans.push({start,end,code:node.value,language:node.lang || ''});
+      // Native DOM code blocks are explicitly fenced by the extractor. Its
+      // indented display lists are not Markdown's four-space code syntax.
+      if(!desktopText||/^ {0,3}(?:`{3,}|~{3,})/.test(text.slice(start,end)))
+        spans.push({start,end,code:node.value,language:node.lang || ''});
     } else if (['inlineCode','html','definition','image','imageReference'].includes(node.type)) {
       literal.push({start,end});
       if (node.type==='html' && start>=lastHtmlTableEnd && /<table[\s>]/i.test(node.value)) {
@@ -114,7 +117,7 @@ export async function formatReply(text: string, desktopText = false, literals?:S
   if (!desktopText) text = expandReplyDisclosures(text);
   const segments: ReplySegment[] = [];
   let pending = '', renderedBytes = 0, images = 0;
-  for (const span of qqMarkdownPieces(text,replySpans(text),desktopText,literals)) {
+  for (const span of qqMarkdownPieces(text,replySpans(text,desktopText),desktopText,literals)) {
     if (typeof span === 'string') { pending += span; continue; }
     const source = text.slice(span.start, span.end);
     try {
@@ -150,7 +153,15 @@ export async function formatReply(text: string, desktopText = false, literals?:S
     }
   }
   if (pending) segments.push({text: pending});
-  return segments;
+  // QQ already gives block images their own visual space. Keep a single line
+  // break at existing text/image boundaries, without inventing breaks for inline math.
+  return segments.map((segment,index)=>{
+    if(!('text' in segment))return segment;
+    let value=segment.text;
+    if(index>0&&'png' in segments[index-1])value=value.replace(/^(?:[ \t]*\r?\n)+/,'\n');
+    if(index+1<segments.length&&'png' in segments[index+1])value=value.replace(/(?:\r?\n[ \t]*)+$/,'\n');
+    return {text:value};
+  });
 }
 
 /** Keep an image at its position in the reply, even when QQ needs several messages. */

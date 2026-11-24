@@ -1,13 +1,21 @@
 import {inspectDesktopDom} from './desktop-dom.js';
 import type {PersonaRule} from './persona-rules.js';
 
+/** The same read-only native catalog request is used by submissions and diagnostics. */
+export function nativeRulesExpression():string {
+  return `(async()=>{const response=await fetch('/exa.language_server_pb.LanguageServerService/GetAllRules',{method:'POST',headers:{'Content-Type':'application/json','Connect-Protocol-Version':'1','x-codeium-csrf-token':window.__APP_CONFIG__?.csrfToken},body:JSON.stringify({workspaceUris:[]})});
+    if(!response.ok)throw new Error('无法读取 Antigravity 原生规则目录，未发送。');const rules=(await response.json()).memories;
+    if(!Array.isArray(rules))throw new Error('Antigravity 原生规则接口不兼容，未发送。');return rules;})()`;
+}
+function personaMenuRows():Element[]{return Array.from(document.querySelectorAll('[role="listbox"] [role="option"]'));}
+export function personaMenuProbeExpression(fileName:string):string {
+  return `(()=>{const rows=(${personaMenuRows.toString()})().filter(row=>row.querySelector('[data-testid="menu-option-label"]')?.textContent?.trim()===${JSON.stringify(fileName)});return {matches:rows.length,described:rows.length===1&&!!rows[0].querySelector('[data-testid="menu-option-description"]')?.textContent?.trim()};})()`;
+}
+
 /** Verify native discovery, scope and bytes before selecting an actual @rules menu entry. */
 export function personaCatalogExpression(rule:PersonaRule):string {
   return `(async()=>{
-    const response=await fetch('/exa.language_server_pb.LanguageServerService/GetAllRules',{method:'POST',headers:{'Content-Type':'application/json','Connect-Protocol-Version':'1','x-codeium-csrf-token':window.__APP_CONFIG__?.csrfToken},body:JSON.stringify({workspaceUris:[]})});
-    if(!response.ok)throw new Error('无法读取 Antigravity 原生规则目录，未发送。');
-    const rules=(await response.json()).memories;
-    if(!Array.isArray(rules))throw new Error('Antigravity 原生规则接口不兼容，未发送。');
+    const rules=await ${nativeRulesExpression()};
     const matches=rules.filter(r=>r.scope?.projectScope?.filePath===${JSON.stringify(rule.fileName)});
     if(matches.length!==1)return false;
     const found=matches[0],scope=found.scope.projectScope;
@@ -26,7 +34,7 @@ export function selectPersonaRuleExpression(key:string,rule:PersonaRule,attachme
     const tokens=[...input.querySelectorAll('[data-uri]')];
     if(tokens.length)return tokens.length===1&&tokens[0].getAttribute('data-uri')===${JSON.stringify('rule:'+encodeURIComponent(rule.fileName))}&&state.draft===${JSON.stringify(expectedDraft)};
     if(state.draft!==${JSON.stringify((expectedDraft?expectedDraft+' ':'')+'@rules:'+rule.fileName)})throw new Error('人设选择草稿改变，未发送。');
-    const rows=[...document.querySelectorAll('[role="listbox"] [role="option"]')].filter(row=>row.querySelector('[data-testid="menu-option-label"]')?.textContent?.trim()===${JSON.stringify(rule.fileName)}&&row.querySelector('[data-testid="menu-option-description"]')?.textContent?.trim()===${JSON.stringify(rule.body.trim())});
+    const rows=(${personaMenuRows.toString()})().filter(row=>row.querySelector('[data-testid="menu-option-label"]')?.textContent?.trim()===${JSON.stringify(rule.fileName)}&&row.querySelector('[data-testid="menu-option-description"]')?.textContent?.trim()===${JSON.stringify(rule.body.trim())});
     if(rows.length!==1)return false;
     rows[0].querySelector('[data-testid="menu-option-label"]').click();return false;
   })()`;

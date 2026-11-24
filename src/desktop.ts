@@ -1,4 +1,5 @@
 import WebSocket from 'ws';
+import {randomUUID} from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { DesktopBinding, DesktopImage, DesktopProject, DesktopResult, DesktopSnapshot, GenerationSettings } from './types.js';
 import { actionExpression, navigationExpression, navigationSnapshotExpression, snapshotExpression, type DomSnapshot, type NavigationSnapshot } from './desktop-dom.js';
@@ -14,7 +15,8 @@ import type {DesktopApproval,ApprovalDecision} from './approvals.js';
 import { immediateDeliveryExpression } from './desktop-delivery.js';
 import { recentConversationsExpression, type NativeConversation } from './desktop-recents.js';
 import {ensurePersonaRule,type PersonaSelection,type PersonaRuleMetadata} from './persona-rules.js';
-import {personaCatalogExpression,selectPersonaRuleExpression} from './desktop-persona-dom.js';
+import {nativeRulesExpression,personaMenuProbeExpression,personaCatalogExpression,selectPersonaRuleExpression} from './desktop-persona-dom.js';
+import {doctorDomExpression,doctorGuardExpression,doctorSelectionExpression,doctorChecks,type DoctorDom,type DoctorCheck,type DoctorWindow} from './doctor-dom.js';
 import type { GroupGuard } from './group-guard.js';
 import { recoveryExpression, recoveryActionExpression, type RecoveryState } from './admin-dom.js';
 import { WindowsAdminWindow, type AdminWindowControl } from './admin-window.js';
@@ -205,6 +207,124 @@ export class DesktopBridge {
     return results.flatMap(result => result.status === 'fulfilled' ? result.value
       .filter(target => !/^(?:data|devtools|chrome-devtools):/i.test(target.url) && target.url !== 'about:blank')
       .map(({ endpoint, id, title, url }) => ({ endpoint, id, title, url })) : []);
+  }
+  /** Diagnostic discovery preserves endpoint failures instead of silently dropping them. */
+  async doctorTargets(endpoint:string,signal:AbortSignal):Promise<Array<Locator&{url:string}>> {
+    const unique=new Map<string,Locator&{url:string}>();
+    for(const target of await this.targets(endpoint,signal))if(!/^(?:data|devtools|chrome-devtools):/i.test(target.url)&&target.url!=='about:blank')
+      unique.set(target.id,{endpoint:target.endpoint,targetId:target.id,url:target.url});
+    return [...unique.values()];
+  }
+  /** Runtime reads only; inspect the real production adapter without returning private chat content. */
+  async doctorWindow(locator:Locator,signal:AbortSignal):Promise<DoctorWindow> {
+    let session:CdpSession|undefined;
+    const abort=()=>session?.close();
+    try {
+      const target=(await this.targets(locator.endpoint,signal)).find(target=>target.id===locator.targetId);
+      if(!target)throw Error('Window closed');
+      session=new CdpSession(target.webSocketDebuggerUrl);this.sessions.add(session);
+      signal.addEventListener('abort',abort,{once:true});await session.start();signal.throwIfAborted();
+      const contexts=[...session.contexts.values()].filter(context=>context.auxData?.isDefault!==false);
+      const found:Array<{dom:DoctorDom;contextId?:number}>=[];
+      for(const contextId of contexts.length?contexts.map(context=>context.id):[undefined]) {
+        signal.throwIfAborted();
+        try{const dom=await session.evaluate<DoctorDom>(doctorDomExpression(),contextId);if(dom?.native)found.push({dom,contextId});}catch{signal.throwIfAborted();}
+      }
+      if(found.length!==1)return {...locator,native:found.length>0,checks:[{id:'layout',status:found.length?'fail':'skip',detail:found.length?'存在多个原生聊天上下文，无法唯一识别。':'未识别为 Antigravity 独立主窗口。'}]};
+      const {dom,contextId}=found[0],checks=doctorChecks(dom);
+      if(dom.supported) {
+        try {
+          const model=await session.evaluate<ModelMenuState>(modelExpression('read-selection',dom.key),contextId);
+          checks.push({id:'model-trigger',status:'pass',detail:'生产适配器已识别模型入口及当前模型标签。'});
+          if(!model.open)checks.push({id:'model-menu',status:'skip',detail:'模型菜单未展开；默认只读模式不打开菜单。'});
+          else if(dom.busy||dom.waiting||dom.hasDraft||dom.hasError)checks.push({id:'model-menu',status:'skip',detail:'保留已有菜单及会话状态。'});
+          else {
+            const menu=await session.evaluate<ModelMenuState>(modelExpression('read',dom.key),contextId);
+            checks.push({id:'model-menu',status:menu.models?'pass':'skip',detail:menu.models?`已展开菜单可识别 ${menu.models.length} 个模型。`:'已有菜单仍在加载，未操作。'});
+          }
+        }catch{signal.throwIfAborted();checks.push({id:'model-trigger',status:'fail',detail:'生产适配器无法唯一识别模型入口、标签或菜单结构。'});}
+      }else checks.push({id:'model-trigger',status:'skip',detail:'先处理布局识别失败。'});
+      return {...locator,native:true,checks};
+    }catch{return {...locator,native:false,checks:[{id:'connection',status:'fail',detail:signal.aborted?'窗口检查超时或已取消。':'窗口已关闭、调试连接失败或页面暂不可读。'}]};}
+    finally{signal.removeEventListener('abort',abort);if(session)this.release(session);}
+  }
+  /** Never inspect menus or type into personal/leased windows: use a fresh, unregistered scratch main window. */
+  async doctorInteractive(base:Locator,signal:AbortSignal):Promise<DoctorWindow> {
+    const marker='agy-qq-worker:'+randomUUID(),checks:DoctorCheck[]=[];
+    let scratch:Locator|undefined,connection:Awaited<ReturnType<DesktopBridge['connect']>>|undefined;
+    let key:string|undefined,draft='',phase='scratch-window';
+    const abort=()=>connection?.session.close();
+    try {
+      scratch=await this.openWorkerWindow(base,marker,signal);
+      checks.push({id:phase,status:'pass',detail:'已创建独立临时诊断窗口，未加入 QQ 工作池。'});
+      connection=await this.connect(scratch,true);signal.addEventListener('abort',abort,{once:true});signal.throwIfAborted();
+      const {session,contextId}=connection;key=connection.dom.conversationKey;
+      const guard=()=>session.evaluate(doctorGuardExpression(marker,key!,draft),contextId);
+      await guard();phase='model-menu';
+      const initial=await session.evaluate<ModelMenuState>(modelExpression('read-selection',key),contextId);
+      if(initial.open)throw Error('Unexpected menu');
+      await session.evaluate(modelExpression('open',key),contextId);
+      const menu=await this.waitModelMenu(session,contextId,key);
+      if(!menu.models?.length)throw Error('Empty model catalog');
+      checks.push({id:phase,status:'pass',detail:`识别 ${menu.models.length} 个模型，未选择或切换模型。`});
+      phase='thinking-menu';const grouped=menu.models.find(model=>model.available&&model.grouped);
+      if(grouped){const group=await this.modelGroup(session,contextId,key,grouped.id);if(!group.levels.length)throw Error('Empty thinking catalog');checks.push({id:phase,status:'pass',detail:`识别 ${group.levels.length} 个思考等级，未选择。`});}
+      else checks.push({id:phase,status:'skip',detail:'当前模型目录没有可展开的思考等级分组。'});
+      phase='model-menu-restore';await this.closeModelMenu(session,contextId,key);
+      const after=await session.evaluate<ModelMenuState>(modelExpression('read-selection',key),contextId);
+      if(after.open||after.label!==initial.label)throw Error('Selection changed');
+      checks.push({id:phase,status:'pass',detail:'菜单已关闭，模型标签保持。'});
+      await guard();phase='rules-catalog';
+      const rules=await session.evaluate<string[]>(`(async()=>{const rules=await ${nativeRulesExpression()};return [...new Set(rules.filter(rule=>rule.scope?.projectScope?.trigger==='CORTEX_MEMORY_TRIGGER_MANUAL').map(rule=>rule.scope.projectScope.filePath).filter(name=>typeof name==='string'&&name.length<240&&!/[\\\\/\\r\\n]/.test(name)))];})()`,contextId,true);
+      checks.push({id:phase,status:'pass',detail:`原生只读规则接口可用，手动规则 ${rules.length} 个；内容省略。`});
+      phase='send-control';await guard();
+      if(!await session.evaluate(actionExpression('focus',key),contextId))throw Error('Focus failed');
+      draft='qq-bridge-doctor-'+randomUUID();
+      await session.call('Input.insertText',{text:draft});
+      const deadline=Date.now()+3000;let send=false;
+      do {
+        signal.throwIfAborted();await guard();
+        const state=await session.evaluate<DoctorDom>(doctorDomExpression(),contextId);send=state.submitReady;
+        if(send)break;
+        await delay(80,undefined,{signal});
+      }while(Date.now()<deadline);
+      checks.push({id:phase,status:send?'pass':'fail',detail:send?'临时文字使发送控件就绪；未点击发送，也未按 Enter。':'临时文字输入后发送控件未能就绪。'});
+      phase='rules-menu';let ruleMenu=false;
+      if(rules.length){
+        await guard();if(!await session.evaluate(actionExpression('focus',key,draft),contextId))throw Error('Focus changed');
+        const suffix=' @rules:'+rules[0];draft+=suffix;await session.call('Input.insertText',{text:suffix});const deadline=Date.now()+3000;
+        do{signal.throwIfAborted();await guard();const menu=await session.evaluate<{matches:number;described:boolean}>(personaMenuProbeExpression(rules[0]),contextId);ruleMenu=menu.matches===1&&menu.described;if(ruleMenu)break;await delay(80,undefined,{signal});}while(Date.now()<deadline);
+      }
+      checks.push({id:'rules-menu',status:rules.length?ruleMenu?'pass':'fail':'skip',detail:rules.length?ruleMenu?'识别到原生 @rules 联想项和说明；未附加规则。':'未能唯一识别已有手动规则的联想项。':'原生目录没有手动规则，未创建测试规则文件。'});
+    }catch{
+      checks.push({id:phase,status:'fail',detail:signal.aborted?'交互检查超时或已取消。':'该阶段未能安全完成；未发送消息，内部内容省略。'});
+    }finally{
+      signal.removeEventListener('abort',abort);
+      if(connection){this.release(connection.session);connection=undefined;}
+      if(scratch) {
+        try {
+          // A separate connection permits safe cleanup even when the probe connection timed out.
+          const cleanup=await this.connect(scratch,true);connection=cleanup;
+          const {session,contextId,dom}=cleanup;const cleanupKey=key??dom.conversationKey;
+          await session.evaluate(doctorGuardExpression(marker,cleanupKey,dom.draft?draft:'',true),contextId);
+          if(dom.draft){
+            const key=async(key:string,code:string,virtual:number,modifiers=0)=>{for(const type of ['keyDown','keyUp'])await session.call('Input.dispatchKeyEvent',{type,key,code,windowsVirtualKeyCode:virtual,modifiers});};
+            await key('Escape','Escape',27);await session.evaluate(doctorGuardExpression(marker,cleanupKey,draft,true),contextId);
+            await key('a','KeyA',65,2);await session.evaluate(doctorSelectionExpression(marker,cleanupKey,draft),contextId);
+            await key('Backspace','Backspace',8);
+          }
+          const deadline=Date.now()+2500;
+          while(true){const d=await session.evaluate<DoctorDom>(doctorDomExpression(),contextId);if(!d.hasDraft)break;if(Date.now()>deadline)throw Error('Cleanup incomplete');await delay(50);}
+          await session.evaluate(doctorGuardExpression(marker,cleanupKey,''),contextId);
+          try{await session.call('Page.close');}catch{/* A closed target can drop its acknowledgement. Verify disappearance below. */}
+          const closedDeadline=Date.now()+2500;
+          while(await this.hasWorkerWindow(scratch)){if(Date.now()>closedDeadline)throw Error('Window still exists');await delay(50);}
+          checks.push({id:'cleanup',status:'pass',detail:'本次临时草稿已清理，诊断窗口已关闭。'});
+        }catch{checks.push({id:'cleanup',status:'fail',detail:'无法确认安全清理和关闭，保留现场；请检查临时诊断窗口，不会清理个人窗口。'});}
+        finally{if(connection)this.release(connection.session);}
+      }else checks.push({id:'cleanup',status:'skip',detail:'未确认临时窗口身份，不接管或关闭任何未知窗口。'});
+    }
+    return {...(scratch??base),native:true,checks};
   }
   /** Resolve only an observed supported window; this never selects a conversation or submits a message. */
   async resolveWindow(endpoints: string[], preferred?: Locator, { signal }: { signal?: AbortSignal } = {}): Promise<Locator> {
