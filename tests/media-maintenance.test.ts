@@ -22,7 +22,7 @@ async function ageTree(path:string,at:number){for(const entry of await readdir(p
 async function fixture(options:{defaultPolicy?:boolean;enabled?:boolean;days?:number;gated?:boolean}={}){
   const prefix='agy-media-maintenance-test-',root=await mkdtemp(join(tmpdir(),prefix));
   const source=join(root,'source-cache');await mkdir(source);await writeFile(join(source,'source.png'),png);
-  const state={activeTaskId:undefined as string|undefined,qqBusy:false,selfIds:['12345']};
+  const state={activeTaskId:undefined as string|undefined,activeTaskIds:undefined as string[]|undefined,qqBusy:false,selfIds:['12345']};
   const config=(options.defaultPolicy?{}:{mediaRetention:{enabled:options.enabled??false,days:options.days??7}}) as Config;
   let clock=NOW,serial=0;
   const dbPath=join(root,'fixture.sqlite'),store=new Store(dbPath),aging=new DatabaseSync(dbPath);
@@ -121,6 +121,18 @@ test('task protection is rechecked at confirmation, including newly active work 
     const outcome=await f.service.cleanup(plan.planId);assert.equal(outcome.deletedTasks,0);assert.equal(outcome.skippedTasks,2);
     for(const item of [active,ambiguous]){assert.equal(await exists(item.directory),true);assert.equal(f.store.get(item.task.id)!.media_cleaned_at,null)}
   }finally{await f.close()}
+});
+
+test('all concurrent task archives remain protected even after model completion while replies are being rendered',async()=>{
+  const f=await fixture();
+  try{
+    const a=await f.task(),b=await f.task(),safe=await f.task();
+    f.state.activeTaskId=a.task.id;f.state.activeTaskIds=[a.task.id,b.task.id];
+    const plan=await f.service.preview('all');assert.equal(plan.taskCount,1);assert.equal(plan.protectedTaskCount,2);
+    const result=await f.service.cleanup(plan.planId);assert.equal(result.deletedTasks,1);
+    assert.equal(await exists(a.directory),true);assert.equal(await exists(b.directory),true);assert.equal(await exists(safe.directory),false);
+    f.state.activeTaskId=undefined;f.state.activeTaskIds=[];assert.equal((await f.service.preview('all')).taskCount,2);
+  }finally{await f.close();}
 });
 
 test('confirmation cannot expand its fingerprint preview after new files or another task appear',async()=>{

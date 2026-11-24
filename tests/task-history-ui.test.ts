@@ -1,10 +1,10 @@
+import {dashboardHtml} from './dashboard-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 
-const html = readFileSync('public/index.html', 'utf8');
+const html = dashboardHtml();
 const firstDay = '2026-11-16';
 type Request = { url: string; method: string; body?: unknown; signal?: AbortSignal };
 type Reply = { ok: boolean; json?: () => Promise<any>; blob?: () => Promise<Blob> };
@@ -168,13 +168,13 @@ test('historical image previews read the displayed task and switching days revok
   const h = dashboard({ days: { [firstDay]: [], '2026-11-15': [item] }, handle: request => slow && request.url.includes('/images/') ? delayed.promise : undefined });
   try {
     await h.ready(); await h.select('2026-11-15');
-    await h.dom.window.eval("loadTaskImages('history-picture','input')");
+    await h.dom.window.eval("__dashboard.history.loadTaskImages('history-picture','input')");
     assert.equal(h.created.length, 1); assert.equal(h.dom.window.document.querySelectorAll('#tasks img').length, 1);
     await h.poll(); assert.equal(h.created.length, 1, 'same-date polling should retain loaded previews');
     await h.select(firstDay); assert.deepEqual(h.revoked, h.created);
     assert.equal(h.dom.window.document.querySelectorAll('#tasks img').length, 0);
     await h.select('2026-11-15'); slow = true;
-    const loading = h.dom.window.eval("loadTaskImages('history-picture','input')");
+    const loading = h.dom.window.eval("__dashboard.history.loadTaskImages('history-picture','input')");
     const request = h.requests.filter(request => request.url.includes('/images/')).at(-1)!;
     await h.select(firstDay); assert.equal(request.signal?.aborted, true);
     delayed.resolve({ ok: true, blob: async () => new h.dom.window.Blob(['abc'], { type: 'image/png' }) as unknown as Blob }); await loading;

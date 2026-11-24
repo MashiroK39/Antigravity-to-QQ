@@ -15,6 +15,7 @@ import type { DesktopImage } from './types.js';
 import { createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { DatabaseBackups, DatabaseBackupError } from './database-backup.js';
+import { loadDashboardAssets } from './dashboard-assets.js';
 
 const json = (response: ServerResponse, value: unknown, status=200) => {
   response.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
@@ -32,10 +33,11 @@ function sameSecret(value: string | undefined, expected: string): boolean {
   const a=Buffer.from(value || ''), b=Buffer.from(expected);
   return a.length===b.length && timingSafeEqual(a,b);
 }
-export function managementServer(config: Config, coordinator: Coordinator, qqLogin: QQLoginControl = new SnowCatLoginControl(process.cwd(),{},config.qqAdapter), qqRefresh: QQRefreshControl = new SnowCatRefreshControl(process.cwd(),{},config.qqAdapter), media: Pick<MediaStore,'readStoredImage'> = new MediaStore({rootDir:process.cwd()}), cache: MediaMaintenance = new MediaMaintenance(config,coordinator.store,()=>({activeTaskId:coordinator.getStatus().activeTaskId,qqBusy:coordinator.qq.getStatus().pendingRequests>0,selfIds:coordinator.qq.getStatus().selfIds??[]})), backups:DatabaseBackups = new DatabaseBackups(coordinator.store)) {
+export function managementServer(config: Config, coordinator: Coordinator, qqLogin: QQLoginControl = new SnowCatLoginControl(process.cwd(),{},config.qqAdapter), qqRefresh: QQRefreshControl = new SnowCatRefreshControl(process.cwd(),{},config.qqAdapter), media: Pick<MediaStore,'readStoredImage'> = new MediaStore({rootDir:process.cwd()}), cache: MediaMaintenance = new MediaMaintenance(config,coordinator.store,()=>({activeTaskId:coordinator.getStatus().activeTaskId,activeTaskIds:coordinator.getStatus().activeTaskIds,qqBusy:coordinator.qq.getStatus().pendingRequests>0,selfIds:coordinator.qq.getStatus().selfIds??[]})), backups:DatabaseBackups = new DatabaseBackups(coordinator.store)) {
   const {store,qq,desktop}=coordinator;
   // A direct local page visit establishes a browser session without exposing adminToken.
   const browserToken=randomBytes(32).toString('hex');
+  const dashboardAssets=loadDashboardAssets();
   const imageMetadata=({name,mimeType,sha256,size}:DesktopImage)=>({name,mimeType,sha256,size});
   const taskMetadata=(t:Task)=>{
     const {input_images,attachments,result_images,input_files,files,result_files,submitted_prompt,...task}=t;
@@ -61,7 +63,7 @@ export function managementServer(config: Config, coordinator: Coordinator, qqLog
   return createServer((request,response)=>{
     response.setHeader('X-Content-Type-Options','nosniff');
     response.setHeader('Referrer-Policy','no-referrer');
-    response.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    response.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     void (async()=>{
       const host=request.headers.host;
       if (![ `127.0.0.1:${config.port}`, `localhost:${config.port}` ].includes(host || '')) return json(response,{error:'Invalid Host'},403);
@@ -74,7 +76,18 @@ export function managementServer(config: Config, coordinator: Coordinator, qqLog
         if(!validOrigin)return json(response,{error:'Invalid Origin'},403);
         response.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
           'Set-Cookie':`${sessionName}=${browserToken}; HttpOnly; SameSite=Strict; Path=/`});
-        response.end(readFileSync(resolve('public/index.html'))); return;
+        response.end(dashboardAssets.get('/')!.bytes); return;
+      }
+      if(path.startsWith('/js/')||path.startsWith('/css/')) {
+        if(!validOrigin)return json(response,{error:'Invalid Origin'},403);
+        if(request.method!=='GET'&&request.method!=='HEAD') {
+          response.setHeader('Allow','GET, HEAD');return json(response,{error:'Method not allowed'},405);
+        }
+        const asset=dashboardAssets.get(path);
+        if(!asset)return json(response,{error:'Not found'},404);
+        response.writeHead(200,{'Content-Type':asset.contentType,'Content-Length':asset.bytes.length,
+          'Cache-Control':'no-store','Cross-Origin-Resource-Policy':'same-origin'});
+        response.end(request.method==='HEAD'?undefined:asset.bytes);return;
       }
       if (!sameSecret(request.headers.authorization,'Bearer '+config.adminToken)) {
         const browserSession=request.headers.cookie?.split(';').some(cookie=>sameSecret(cookie.trim(),`${sessionName}=${browserToken}`));
@@ -238,7 +251,7 @@ export function managementServer(config: Config, coordinator: Coordinator, qqLog
         };
         desktopOperation=true;
         try {
-          const locator=binding??await desktop.resolveWindow(endpoints);
+          const locator=coordinator.resolveDesktopWindow?await coordinator.resolveDesktopWindow(binding):binding??await desktop.resolveWindow(endpoints);
           ensureSelectionCurrent();
           const options=await desktop.getGenerationOptions(locator);
           ensureSelectionCurrent();

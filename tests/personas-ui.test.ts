@@ -1,6 +1,6 @@
+import {dashboardHtml} from './dashboard-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 import { taskHistoryFixture } from './task-history-fixture.js';
@@ -17,7 +17,7 @@ function dashboard(options: { personas?: any[]; sessions?: any[]; histories?: an
   const state: any = { config: { enabled: false, allowedUserIds: [], allowedGroupIds: [], endpoints: [], persona: options.global ?? 'Saved global persona' }, qq: { connectionCount: 1 }, bridge: { blockers: [], hasUnfinishedTasks: false }, tasks: [], sessions: options.sessions ?? [session('first'), session('second', '')], ...(options.legacy ? {} : { personas: options.personas ?? [profile(firstId, 'Concise'), profile(secondId, 'Friendly')] }) };
   const requests: Request[] = [], confirms: string[] = [], errors: string[] = [], queuedStatuses: Promise<Reply>[] = [];
   let poll!: () => Promise<void>, confirmation = options.confirm ?? true;
-  const dom = new JSDOM(readFileSync('public/index.html', 'utf8'), { url: 'http://127.0.0.1:18300/#token=persona-fixture', runScripts: 'dangerously', beforeParse(window) {
+  const dom = new JSDOM(dashboardHtml(), { url: 'http://127.0.0.1:18300/#token=persona-fixture', runScripts: 'dangerously', beforeParse(window) {
     window.addEventListener('error', event => { errors.push(event.message); event.preventDefault(); });
     window.setInterval = ((callback: () => Promise<void>) => { poll = callback; return 1; }) as any;
     window.confirm = message => { confirms.push(String(message)); return confirmation; };
@@ -288,7 +288,7 @@ test('library capacity disables creating a new entry while keeping existing prof
   try {
     await h.ready(); assert.equal(h.button('create-persona').disabled, true);
     h.change(h.library(), 'profile-0'); assert.equal(h.button('load-persona').disabled, false); assert.equal(h.button('update-persona').disabled, false);
-    await h.dom.window.eval('savePersonaLibrary(false)'); assert.equal(h.calls('personas').length, 0);
+    await h.dom.window.eval('__dashboard.personas.savePersonaLibrary(false)'); assert.equal(h.calls('personas').length, 0);
   } finally { h.dom.window.close(); }
 });
 
@@ -297,7 +297,7 @@ test('in-flight library update uses captured id and values, prevents duplicates 
   const h = dashboard({ handle: request => request.url === '/api/personas/' + firstId ? pending.promise : undefined });
   try {
     await h.ready(); h.change(h.library(), firstId); h.edit('persona-name', 'Submitted name'); h.edit('persona-content', 'Submitted content'); h.button('update-persona').click();
-    await h.dom.window.eval('savePersonaLibrary(true)'); assert.equal(h.calls('personas/' + firstId).length, 1); assert.equal(h.button('update-persona').disabled, true);
+    await h.dom.window.eval('__dashboard.personas.savePersonaLibrary(true)'); assert.equal(h.calls('personas/' + firstId).length, 1); assert.equal(h.button('update-persona').disabled, true);
     h.change(h.library(), secondId); h.edit('persona-name', 'Later draft name'); h.edit('persona-content', 'Later draft content');
     const updated = profile(firstId, 'Submitted name', 'Submitted content'); h.state.personas[0] = updated; pending.resolve(json({ persona: updated }));
     await eventually(() => !h.button('update-persona').disabled, 'library save should finish');
@@ -314,7 +314,7 @@ test('library failures preserve drafts and deletion requires confirmation and re
     await h.ready(); h.change(h.library(), secondId); h.edit('persona-name', 'Kept name'); h.edit('persona-content', 'Kept content'); h.button('update-persona').click();
     await eventually(() => h.element('persona-library-state').textContent!.includes('fixture update rejected'), 'update failure should be visible');
     assert.equal(h.button('update-persona').disabled, false); await h.poll(); assert.equal(h.input('persona-content').value, 'Kept content');
-    h.change(h.library(), firstId); assert.equal(h.button('delete-persona').disabled, true); await h.dom.window.eval('deletePersonaLibrary()'); assert.equal(h.calls('personas/' + firstId + '/delete').length, 0);
+    h.change(h.library(), firstId); assert.equal(h.button('delete-persona').disabled, true); await h.dom.window.eval('__dashboard.personas.deletePersonaLibrary()'); assert.equal(h.calls('personas/' + firstId + '/delete').length, 0);
     h.change(h.library(), secondId); h.button('delete-persona').click(); assert.equal(h.confirms.length, 1); assert.equal(h.calls('personas/' + secondId + '/delete').length, 0);
     fail = false; h.confirm(true); h.button('delete-persona').click();
     await eventually(() => h.element('persona-library-state').textContent!.includes('已删除人设'), 'confirmed delete should finish');
@@ -359,7 +359,7 @@ test('session save preserves a newer selection, prevents duplicate submission an
   const h = dashboard({ handle: request => intercept && request.url === '/api/sessions/persona' && request.body.sessionKey === 'first' ? pending.promise : undefined });
   try {
     await h.ready(); h.change(h.chooser('first'), firstId); h.save('first').click();
-    await h.dom.window.eval("saveSessionPersona('first')"); assert.equal(h.calls('sessions/persona').length, 1); assert.equal(h.save('first').disabled, true); assert.equal(h.chooser('first').disabled, false);
+    await h.dom.window.eval("__dashboard.sessions.saveSessionPersona('first')"); assert.equal(h.calls('sessions/persona').length, 1); assert.equal(h.save('first').disabled, true); assert.equal(h.chooser('first').disabled, false);
     h.change(h.chooser('first'), secondId);
     h.change(h.chooser('second'), firstId); h.save('second').click();
     await eventually(() => h.card('second').querySelector('.session-persona-result')!.textContent!.includes('已保存'), 'other session should save independently');

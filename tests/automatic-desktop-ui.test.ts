@@ -1,6 +1,6 @@
+import {dashboardHtml} from './dashboard-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 import { taskHistoryFixture } from './task-history-fixture.js';
@@ -17,7 +17,7 @@ function dashboard() {
   const catalog={current:{model:'model-a',thinkingLevel:'low',label:'Model A'},models:['a','b'].map(id=>({id:'model-'+id,label:'Model '+id.toUpperCase(),available:true,defaultThinkingLevel:'low',thinkingLevels:[{id:'low',label:'Low',available:true},{id:'high',label:'High',available:true}]}))};
   const requests:Array<{url:string;method:string;body?:string}>=[],errors:string[]=[];
   let polling!:()=>Promise<void>;
-  const dom=new JSDOM(readFileSync('public/index.html','utf8'),{url:'http://127.0.0.1:18300/#token=automatic-window-fixture',runScripts:'dangerously',beforeParse(window){
+  const dom=new JSDOM(dashboardHtml(),{url:'http://127.0.0.1:18300/#token=automatic-window-fixture',runScripts:'dangerously',beforeParse(window){
     window.addEventListener('error',event=>{errors.push(event.message);event.preventDefault();});
     window.setInterval=((callback:()=>Promise<void>)=>{polling=callback;return 1;}) as any;
     (window as any).fetch=async(url:string,init:RequestInit={})=>{
@@ -36,7 +36,7 @@ function dashboard() {
   const readButton=()=>element<HTMLButtonElement>('load-generation');
   const readCount=()=>requests.filter(request=>request.url==='/api/generation-options').length;
   const change=(id:string,value:string)=>{const select=element<HTMLSelectElement>(id);select.value=value;select.dispatchEvent(new dom.window.Event('change'));};
-  const ready=()=>eventually(()=>element('binding').textContent!.includes('QQ 桥接自动选择运行窗口')&&!readButton().disabled,'Unbound automatic-window UI should finish loading');
+  const ready=()=>eventually(()=>element('binding').textContent!.includes('QQ 桥接使用独立工作窗口')&&!readButton().disabled,'Unbound automatic-window UI should finish loading');
   const read=async()=>{const before=readCount();readButton().click();await eventually(()=>readCount()===before+1&&!readButton().disabled&&element('notice').textContent==='操作完成','Automatic model catalog read should finish');};
   return {dom,state,requests,errors,element,readButton,readCount,change,ready,read,poll:()=>polling(),close:()=>dom.window.close()};
 }
@@ -45,12 +45,15 @@ test('unbound paused UI reads model options automatically, translates its bindin
   const h=dashboard();
   try {
     await h.ready();assert.equal(Object.hasOwn(h.state.config,'desktop'),false);assert.equal(h.readButton().disabled,false);
-    assert.equal(h.element('binding').textContent,'QQ 桥接自动选择运行窗口；尚未选择本地联调会话');
+    h.state.bridge.parallelLimit=4;h.state.bridge.runningTaskIds=['task-a','task-b'];await h.poll();
+    assert.match(h.element('status').textContent!,/运行任务 2 \/ 4/);
+    assert.equal(h.element('binding').textContent,'QQ 桥接使用独立工作窗口；尚未选择本地联调会话');
     const requestCount=h.requests.length;
     h.change('ui-language','en');
     await eventually(()=>h.dom.window.document.documentElement.lang==='en','English selection should apply');
-    assert.equal(h.element('binding').textContent,'QQ bridging selects a desktop window automatically; no local test conversation is selected');
+    assert.equal(h.element('binding').textContent,'QQ bridging uses dedicated worker windows; no local test conversation is selected');
     assert.doesNotMatch(h.element('binding').textContent!,/\p{Script=Han}/u);
+    assert.match(h.element('status').textContent!,/Running tasks: 2 \/ 4/);
     h.change('ui-language','zh-CN');assert.equal(h.requests.length,requestCount,'Changing language must not trigger discovery or any API');
     await h.read();assert.equal(h.readCount(),1);assert.match(h.element('generation-current').textContent!,/Model A/);
     for(const condition of ['enabled','active','unfinished','blocker','no-endpoints']) {

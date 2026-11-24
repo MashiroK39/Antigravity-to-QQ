@@ -1,6 +1,6 @@
+import {dashboardHtml} from './dashboard-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 import { taskHistoryFixture } from './task-history-fixture.js';
@@ -16,7 +16,7 @@ function dashboard(options: { savedPanel?: string; unavailableStorage?: 'read' |
   const tasks = Array.from({ length: options.historyCount || 0 }, (_, index) => ({ id: 'navigation-fixture-' + index, created_at: 1794700800000, source: 'local', status: 'completed', prompt: 'Anonymous fixture ' + index, result: '', deliveries: [] }));
   const requests: Array<{ url: string; method: string }> = [], errors: string[] = [];
   let poll!: () => Promise<void>;
-  const dom = new JSDOM(readFileSync('public/index.html', 'utf8'), { url: 'http://127.0.0.1:18300/#token=navigation-test-token', runScripts: 'dangerously', beforeParse(window) {
+  const dom = new JSDOM(dashboardHtml(), { url: 'http://127.0.0.1:18300/#token=navigation-test-token', runScripts: 'dangerously', beforeParse(window) {
     window.addEventListener('error', event => { errors.push(event.message); event.preventDefault(); });
     if (options.savedPanel !== undefined) window.localStorage.setItem(storageKey, options.savedPanel);
     if (options.unavailableStorage === 'read') Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw Error('Fixture storage is unavailable'); } });

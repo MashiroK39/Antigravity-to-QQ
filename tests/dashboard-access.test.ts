@@ -1,7 +1,7 @@
+import {dashboardHtml} from './dashboard-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
@@ -76,7 +76,7 @@ test('invalid Host or Origin cannot establish a dashboard session or access an e
 for(const blockedStorage of [false,true])test(`a bare dashboard URL loads and saves without a launch token${blockedStorage?' even when sessionStorage is blocked':''}`,async()=>{
   const state={config:{enabled:false,allowedUserIds:[],allowedGroupIds:[],endpoints:[],replyOnReceipt:false},qq:{connectionCount:1},bridge:{blockers:[],hasUnfinishedTasks:false},sessions:[],tasks:[],personas:[]};
   const errors:string[]=[],saves:unknown[]=[],requests:string[]=[];
-  const dom=new JSDOM(readFileSync('public/index.html','utf8'),{url:'http://127.0.0.1:18300/',runScripts:'dangerously',beforeParse(window){
+  const dom=new JSDOM(dashboardHtml(),{url:'http://127.0.0.1:18300/',runScripts:'dangerously',beforeParse(window){
     window.addEventListener('error',event=>{errors.push(event.message);event.preventDefault();});
     if(blockedStorage)Object.defineProperty(window,'sessionStorage',{get(){throw Error('Storage is blocked');}});
     (window as any).fetch=async(url:string,options:RequestInit={})=>{

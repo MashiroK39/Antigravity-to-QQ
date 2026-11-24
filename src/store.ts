@@ -86,6 +86,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS inbound (key TEXT PRIMARY KEY, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS admin_audit (id TEXT PRIMARY KEY, action TEXT NOT NULL, task_id TEXT, actor_id TEXT NOT NULL, self_id TEXT NOT NULL, status TEXT NOT NULL, before_json TEXT, after_json TEXT, error TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS task_desktop_bindings (task_id TEXT PRIMARY KEY, binding TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS task_workers (task_id TEXT PRIMARY KEY, worker TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS group_guard_tickets (ticket TEXT PRIMARY KEY, task_id TEXT NOT NULL UNIQUE REFERENCES tasks(id));
       CREATE TABLE IF NOT EXISTS group_guard_conversations (conversation_id TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS group_guard_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL, tool_name TEXT NOT NULL, decision TEXT NOT NULL, created_at INTEGER NOT NULL);
@@ -767,6 +768,19 @@ export class Store {
         AND NOT EXISTS (SELECT 1 FROM deliveries WHERE task_id=tasks.id AND status IN ('sending','uncertain'))`).run(at,id);
     return Number(result.changes) === 1;
   }
+  /** One ready head per QQ source; an older unready message is an ordering barrier. */
+  queuedHeads(readyAt:number):Task[] {
+    return this.db.prepare(`SELECT t.* FROM tasks t WHERE t.status='queued' AND (t.merge_until IS NULL OR t.merge_until<=?)
+      AND NOT EXISTS (SELECT 1 FROM tasks older WHERE older.session_key=t.session_key AND older.status='queued' AND older.rowid<t.rowid)
+      ORDER BY t.rowid`).all(readyAt).map(row=>this.parse(row)!);
+  }
+  setTaskWorker(id:string,worker:{endpoint:string;targetId:string;marker:string}):void {
+    if(!this.get(id))throw Error('任务不存在。');
+    this.db.prepare('INSERT INTO task_workers(task_id,worker) VALUES (?,?) ON CONFLICT(task_id) DO UPDATE SET worker=excluded.worker').run(id,JSON.stringify(worker));
+  }
+  taskWorker(id:string):{endpoint:string;targetId:string;marker:string}|undefined {
+    const row=this.db.prepare('SELECT worker FROM task_workers WHERE task_id=?').get(id);return row?JSON.parse(String(row.worker)):undefined;
+  }
   next(readyAt?:number): Task | undefined {
     if (readyAt === undefined) return this.parse(this.db.prepare("SELECT * FROM tasks WHERE status='queued' ORDER BY rowid LIMIT 1").get());
     return this.parse(this.db.prepare("SELECT * FROM tasks WHERE status='queued' AND (merge_until IS NULL OR merge_until<=?) ORDER BY rowid LIMIT 1").get(readyAt));
@@ -816,7 +830,7 @@ export class Store {
     return this.parse(rows[0])!;
   }
   adminRevision(id:string):string {
-    return JSON.stringify({task:this.get(id),binding:this.taskDesktopBinding(id),deliveries:this.db.prepare('SELECT * FROM deliveries WHERE task_id=? ORDER BY part').all(id),questions:this.db.prepare('SELECT * FROM questions WHERE task_id=? ORDER BY id').all(id),approvals:this.db.prepare('SELECT * FROM approvals WHERE task_id=? ORDER BY id').all(id)});
+    return JSON.stringify({task:this.get(id),binding:this.taskDesktopBinding(id),worker:this.taskWorker(id),deliveries:this.db.prepare('SELECT * FROM deliveries WHERE task_id=? ORDER BY part').all(id),questions:this.db.prepare('SELECT * FROM questions WHERE task_id=? ORDER BY id').all(id),approvals:this.db.prepare('SELECT * FROM approvals WHERE task_id=? ORDER BY id').all(id)});
   }
   setTaskDesktopBinding(id:string,binding:DesktopBinding):void {
     if(!this.get(id)||!binding.conversationKey.startsWith('id:'))throw Error('本轮会话绑定无效。');

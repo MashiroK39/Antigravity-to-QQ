@@ -1,6 +1,6 @@
+import {dashboardHtml} from './dashboard-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 import { taskHistoryFixture } from './task-history-fixture.js';
@@ -29,7 +29,7 @@ function dashboard(options: { connected?: boolean; logoutAvailable?: boolean; de
   let logoutHandler: () => Promise<Reply> = async () => ({ status: 200, body: { ok: true } });
   let refreshHandler: () => Promise<Reply> = async () => ({ status: 200, body: { ok: true } });
   const response = (status: number, body: unknown) => ({ ok: status < 400, statusText: String(status), json: async () => structuredClone(body) });
-  const dom = new JSDOM(readFileSync('public/index.html', 'utf8'), {
+  const dom = new JSDOM(dashboardHtml(), {
     url: 'http://127.0.0.1:18300/#token=logout-ui-token', runScripts: 'dangerously',
     beforeParse(window) {
       window.setInterval = ((handler: () => Promise<void>) => { poll = handler; return 1; }) as any;

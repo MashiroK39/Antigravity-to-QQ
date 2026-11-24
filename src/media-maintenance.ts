@@ -6,7 +6,7 @@ import type { Store } from './store.js';
 import { qqAdapterPaths } from './runtime-config.js';
 
 const DAY=86_400_000, UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-type RuntimeState={activeTaskId?:string;qqBusy:boolean;selfIds:string[]};
+type RuntimeState={activeTaskId?:string;activeTaskIds?:string[];qqBusy:boolean;selfIds:string[]};
 export type CleanupRun={at:number;automatic:boolean;deletedTasks:number;deletedFiles:number;freedBytes:number;skippedTasks:number;deletedQqFiles:number;skippedQqFiles:number;errors:number};
 type Plan={id:string;mode:'expired'|'all';days:number;policy:string;expiresAt:number;cutoff:number|null;taskIds:string[];fingerprints:Map<string,string>;qq:QQMediaCleanupPreview};
 type Options={rootDir?:string;now?:()=>number;initialDelayMs?:number;intervalMs?:number;bridge?:MediaCleanup;qq?:SnowCatMediaCleanup};
@@ -33,9 +33,9 @@ export class MediaMaintenance {
   private policy(){return this.config.mediaRetention??defaultMediaRetention;}
   private policyKey(){return JSON.stringify(this.policy());}
   private inventory(){return this.store.mediaCleanupInventory();}
-  private activeIds(){const id=this.runtime().activeTaskId;return id?[id]:[];}
+  private activeIds(){const state=this.runtime();return [...new Set([...(state.activeTaskIds??[]),...(state.activeTaskId?[state.activeTaskId]:[])])];}
   private allowed(cutoff:number|null){return new Set(this.store.mediaCleanupCandidates(cutoff,this.activeIds()).map(t=>t.id).filter(id=>UUID.test(id)));}
-  private protectedFiles(){const active=this.runtime().activeTaskId;return this.inventory().filter(t=>t.protected||t.id===active).flatMap(t=>t.input_images.map(i=>i.file));}
+  private protectedFiles(){const active=new Set(this.activeIds());return this.inventory().filter(t=>t.protected||active.has(t.id)).flatMap(t=>t.input_images.map(i=>i.file));}
   private accounts(){return [...new Set([...this.runtime().selfIds,...this.inventory().map(t=>t.selfId)].filter(id=>/^\d{5,20}$/.test(id)))];}
   setQqMaintenance(value:boolean){this.qqMaintenance=value;}
   withReadLock<T>(taskId:string,read:()=>Promise<T>){return this.bridge.withReadLock(taskId,read);}
@@ -46,7 +46,7 @@ export class MediaMaintenance {
     const present=new Set(scan.tasks.filter(t=>known.includes(t.taskId)).map(t=>t.taskId));
     return {bytes:scan.totalBytes+qq.totalBytes,fileCount:scan.fileCount+qq.totalFiles,taskCount:present.size,
       bridgeBytes:scan.totalBytes,qqBytes:qq.totalBytes,qqFileCount:qq.totalFiles,protectedQqFiles:qq.protectedFiles,
-      protectedTaskCount:inventory.filter(t=>present.has(t.id)&&(t.protected||t.id===this.runtime().activeTaskId)).length,
+      protectedTaskCount:inventory.filter(t=>present.has(t.id)&&(t.protected||this.activeIds().includes(t.id))).length,
       unmanagedDirectories:scan.tasks.filter(t=>t.reason==='unknown-task').length,skippedDirectories:scan.skippedCount+qq.skippedDirectories,
       lastRun:this.lastRun,running:this.running};
   }
@@ -70,7 +70,7 @@ export class MediaMaintenance {
     this.plans.set(id,{id,mode,days,policy,cutoff,expiresAt,taskIds,fingerprints:new Map(selected.map(t=>[t.directoryName,t.fingerprint])),qq});
     return {planId:id,taskCount:taskIds.length,bridgeFileCount:selected.reduce((n,t)=>n+t.fileCount,0),qqFileCount:qq.candidateFiles,
       fileCount:selected.reduce((n,t)=>n+t.fileCount,0)+qq.candidateFiles,bytes:selected.reduce((n,t)=>n+t.bytes,0)+qq.candidateBytes,
-      protectedTaskCount:inventory.filter(t=>t.protected||t.id===this.runtime().activeTaskId).length,days,expiresAt};
+      protectedTaskCount:inventory.filter(t=>t.protected||this.activeIds().includes(t.id)).length,days,expiresAt};
   }
   async cleanup(planId:string,automatic=false):Promise<CleanupRun>{
     this.assertAvailable();const plan=this.plans.get(planId);
@@ -99,7 +99,7 @@ export class MediaMaintenance {
       outcome.skippedTasks=new Set(skipped.filter(t=>!marked.has(t.taskId)).map(t=>t.taskId)).size;
     }catch{outcome.errors++;outcome.skippedTasks=plan.taskIds.length;}
     try{
-      const result=await this.qq.cleanup(plan.qq,{guard:()=>{const state=this.runtime();return valid()&&!this.qqMaintenance&&!state.activeTaskId&&!state.qqBusy;},protectedFiles:()=>this.protectedFiles()});
+      const result=await this.qq.cleanup(plan.qq,{guard:()=>{const state=this.runtime();return valid()&&!this.qqMaintenance&&!this.activeIds().length&&!state.qqBusy;},protectedFiles:()=>this.protectedFiles()});
       outcome.deletedQqFiles=result.deletedFiles;outcome.deletedFiles+=result.deletedFiles;outcome.freedBytes+=result.deletedBytes;
       outcome.skippedQqFiles=result.skippedFiles;outcome.errors+=result.failedFiles;
     }catch{outcome.errors++;outcome.skippedQqFiles=plan.qq.candidateFiles;}

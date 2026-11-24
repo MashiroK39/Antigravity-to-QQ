@@ -1,6 +1,6 @@
+import {dashboardHtml} from './dashboard-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 
@@ -33,7 +33,7 @@ function dashboard(options: { savedLanguage?: string; storageFailure?: 'read' | 
   const catalog = { current: { model: raw, thinkingLevel: raw, label: raw }, models: [{ id: raw, label: raw, available: true, thinkingLevels: [{ id: raw, label: raw, available: true }], defaultThinkingLevel: raw }] };
   const requests: Array<{ url: string; method: string }> = [], errors: string[] = [], created: string[] = [], revoked: string[] = [];
   let poll!: () => Promise<void>;
-  const dom = new JSDOM(readFileSync('public/index.html', 'utf8'), { url: 'http://127.0.0.1:18300/#token=language-fixture', runScripts: 'dangerously', pretendToBeVisual: true, beforeParse(window) {
+  const dom = new JSDOM(dashboardHtml(), { url: 'http://127.0.0.1:18300/#token=language-fixture', runScripts: 'dangerously', pretendToBeVisual: true, beforeParse(window) {
     window.addEventListener('error', event => { errors.push(event.message); event.preventDefault(); });
     Object.defineProperty(window.navigator, 'language', { configurable: true, value: 'en-US' });
     window.Date.now = () => Date.parse('2026-11-15T16:01:02Z');

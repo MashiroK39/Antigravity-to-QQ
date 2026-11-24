@@ -18,13 +18,16 @@ import {personaCatalogExpression,selectPersonaRuleExpression} from './desktop-pe
 import type { GroupGuard } from './group-guard.js';
 import { recoveryExpression, recoveryActionExpression, type RecoveryState } from './admin-dom.js';
 import { WindowsAdminWindow, type AdminWindowControl } from './admin-window.js';
+import {SubmissionGate} from './submission-gate.js';
 export type { GenerationOptions } from './desktop-model-dom.js';
 
 type Target = { endpoint: string; id: string; title: string; url: string; webSocketDebuggerUrl: string; type?: string };
 export type Locator = Pick<DesktopBinding, 'endpoint' | 'targetId'>;
+export class WorkerWindowCreationUncertain extends Error {}
 type RpcReply = { result?: { value?: unknown }; exceptionDetails?: { text?: string; exception?: { description?: string } } };
 type Context = { id: number; name?: string; auxData?: { isDefault?: boolean } };
 export type RunOptions = {
+  onSubmitAttempt?:()=>void;
   groupChatOnly?: boolean;
   persona?: PersonaSelection;
   onPersonaRule?: (rule:PersonaRuleMetadata)=>void|Promise<void>;
@@ -165,6 +168,7 @@ export class DesktopBridge {
   private timeoutMs: number;
   private sessions = new Set<CdpSession>();
   private active = new Set<string>();
+  private submissionGate=new SubmissionGate();
   private unsubmittedUploads = new Set<string>();
   private personaRulesDirectory?:string;
   private groupGuard?:Pick<GroupGuard,'assertReady'>;
@@ -287,6 +291,58 @@ export class DesktopBridge {
       await session.start();
       return { session, target, ...await this.readContext(session, allowHome) };
     } catch (error) { this.release(session); throw error; }
+  }
+  /** Create a native main window via the application's verified New Window accelerator. */
+  async openWorkerWindow(base:Locator,marker:string,signal?:AbortSignal):Promise<Locator> {
+    let triggered=false;
+    try {
+    if(!/^agy-qq-worker:[a-f0-9-]{36}$/.test(marker))throw Error('工作窗口标识无效。');
+    const before=await this.targets(base.endpoint,signal),target=before.find(item=>item.id===base.targetId);
+    if(!target)throw Error('用于新建工作窗口的 Antigravity 主窗口已关闭。');
+    const origin=new URL(target.url);
+    if(origin.protocol!=='https:'||origin.hostname!=='127.0.0.1')throw Error('工作窗口必须由本机 Antigravity 主窗口创建。');
+    const session=new CdpSession(target.webSocketDebuggerUrl);this.sessions.add(session);
+    try {
+      await session.start();signal?.throwIfAborted();
+      if(!await session.evaluate<boolean>('document.body.classList.contains("theme-standalone") && !!document.querySelector(".agy-shell") && !!window.electronNative'))throw Error('未确认 Antigravity 原生主窗口。');
+      const key={key:'N',code:'KeyN',windowsVirtualKeyCode:78,nativeVirtualKeyCode:78,modifiers:10};
+      signal?.throwIfAborted();triggered=true;
+      await session.call('Input.dispatchKeyEvent',{type:'rawKeyDown',...key});
+      await session.call('Input.dispatchKeyEvent',{type:'keyUp',...key});
+    }finally{this.release(session);}
+    const known=new Set(before.map(item=>item.id)),deadline=Date.now()+20000;
+    while(Date.now()<deadline) {
+      signal?.throwIfAborted();
+      const created=(await this.targets(base.endpoint,signal)).filter(item=>!known.has(item.id)&&item.url.startsWith(origin.origin+'/'));
+      if(created.length>1)throw Error('新建期间出现多个 Antigravity 主窗口，未接管任何未知窗口。');
+      if(created.length===1) {
+        const locator={endpoint:base.endpoint,targetId:created[0].id};
+        let connection:Awaited<ReturnType<DesktopBridge['connect']>>|undefined;
+        try {
+          connection=await this.connect(locator,true);
+          const d=connection.dom;
+          if(!d.conversationKey.startsWith('home:')||d.busy||d.waiting||d.draft||d.rules?.length||d.attachments.length||d.untrackedAttachments)throw Error('新工作窗口不是空白首页，未接管。');
+          const marked=await connection.session.evaluate<boolean>(`(()=>{if(window.name)return false;window.name=${JSON.stringify(marker)};return window.name===${JSON.stringify(marker)}})()`,connection.contextId);
+          if(!marked)throw Error('新工作窗口已有归属标记，未接管。');
+          return locator;
+        }catch(error){
+          if(connection)throw error; // A recognized but nonempty page is never retried or overwritten.
+        }finally{if(connection)this.release(connection.session);}
+      }
+      await delay(200,undefined,{signal});
+    }
+    throw Error('未能确认原生新窗口已就绪；请检查 Antigravity，不会重复触发新建。');
+    }catch(error){if(triggered)throw new WorkerWindowCreationUncertain(error instanceof Error?error.message:'原生工作窗口创建结果不明。');throw error;}
+  }
+  async inspectWorkerWindow(locator:Locator,marker:string):Promise<DomSnapshot> {
+    const connection=await this.connect(locator,true);
+    try {
+      if(!await connection.session.evaluate<boolean>(`window.name===${JSON.stringify(marker)}`,connection.contextId))throw Error('工作窗口归属标记已变化，未操作。');
+      return connection.dom;
+    }finally{this.release(connection.session);}
+  }
+  async hasWorkerWindow(locator:Locator):Promise<boolean> {
+    return (await this.targets(locator.endpoint)).some(target=>target.id===locator.targetId);
   }
   private async navigationSnapshots(session: CdpSession, signal?: AbortSignal): Promise<Array<NavigationSnapshot & { contextId?: number }>> {
     const contexts = [...session.contexts.values()].filter(context => context.auxData?.isDefault !== false);
@@ -739,11 +795,13 @@ export class DesktopBridge {
     let submitAttempted = false;
     let draftInserted = false;
     let uploadAttempted = false;
+    let releaseSubmission:(()=>void)|undefined;
     let lastWaiting = false;
     try {
       if (options.nativeCommand && (nativeCommand(prompt) !== options.nativeCommand || options.images?.length))
         throw new Error('桌面原生命令参数无效，未发送。');
       options.signal?.throwIfAborted();
+      releaseSubmission=await this.submissionGate.acquire(new URL(binding.endpoint).port,options.signal);
       connection = await this.connect(binding, !!creation);
       const { session, target, dom } = connection;
       let contextId = connection.contextId;
@@ -873,7 +931,7 @@ export class DesktopBridge {
       if(delivery.kind==='keyboard'&&!await session.evaluate<boolean>(actionExpression('prepare-submit',binding.conversationKey,prompt.trim(),attachmentKeys,ruleKeys),contextId))
         throw new Error('无法确认发送前的输入框焦点，未发送。');
       options.signal?.throwIfAborted();
-      submitAttempted = true;
+      submitAttempted = true;options.onSubmitAttempt?.();
       if(delivery.kind==='keyboard'){
         const key={key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13,modifiers:delivery.altKey?1:0};
         // Enter uses the current preference; Alt+Enter uses its opposite. Send exactly once.
@@ -907,6 +965,7 @@ export class DesktopBridge {
         if (!captured) throw new Error('首条消息可能已经提交，但未能确认新会话 UUID；请核对桌面，不会自动重发。');
       }
       options.signal?.throwIfAborted();
+      releaseSubmission?.();releaseSubmission=undefined;
       await options.onState?.('running');
       let stableText = '', stableSince = 0, stablePolls = 0;
       let accepted = false;
@@ -969,6 +1028,7 @@ export class DesktopBridge {
       return { text: '', status: submitAttempted || draftInserted || uploadAttempted ? 'uncertain' : 'failed', error:
         `${message}${submitAttempted ? ' 发送结果可能不确定，请查看桌面；未自动重发。' : draftInserted || uploadAttempted ? ' 可能已填入草稿或附件，请检查桌面输入框；未自动重发。' : ''}` };
     } finally {
+      releaseSubmission?.();
       if (connection) this.release(connection.session);
       if (manageLock) this.active.delete(lock);
     }

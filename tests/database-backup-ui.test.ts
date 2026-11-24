@@ -1,6 +1,6 @@
+import {dashboardHtml} from './dashboard-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 import { taskHistoryFixture } from './task-history-fixture.js';
@@ -12,7 +12,7 @@ function dashboard(reply:(signal:AbortSignal)=>Promise<Response>=async()=>respon
   const state={config:{enabled:true,allowedUserIds:[],allowedGroupIds:[],endpoints:[],persona:''},qq:{connectionCount:1},bridge:{blockers:[],activeTaskId:'running',hasUnfinishedTasks:true},sessions:[],personas:[],tasks:[]};
   const requests:Array<{url:string;method:string;signal?:AbortSignal}>=[],downloads:Array<{href:string;name:string}>=[],created:Blob[]=[],revoked:string[]=[],errors:string[]=[];
   let poll!:()=>Promise<void>;
-  const dom=new JSDOM(readFileSync('public/index.html','utf8'),{url:'http://127.0.0.1:18300/#token=backup-fixture',runScripts:'dangerously',beforeParse(window){
+  const dom=new JSDOM(dashboardHtml(),{url:'http://127.0.0.1:18300/#token=backup-fixture',runScripts:'dangerously',beforeParse(window){
     window.addEventListener('error',event=>{errors.push(event.message);event.preventDefault();});
     window.setInterval=((callback:()=>Promise<void>)=>{poll=callback;return 1;}) as any;
     window.URL.createObjectURL=((blob:Blob)=>{created.push(blob);return 'blob:backup-'+created.length;}) as any;
@@ -48,7 +48,7 @@ test('backup has its own entry and exports while a task is running without sendi
 test('duplicate clicks, polling, navigation and language changes keep one export and cancellation releases controls',async()=>{
   const h=dashboard(signal=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true})));
   try{
-    await h.ready();h.button().click();await h.dom.window.eval('exportDatabase()');assert.equal(h.exports().length,1);
+    await h.ready();h.button().click();await h.dom.window.eval('__dashboard.backup.exportDatabase()');assert.equal(h.exports().length,1);
     assert.equal(h.button().disabled,true);await h.poll();assert.equal(h.button().disabled,true);
     h.language('en');assert.equal(h.button().textContent,'Exporting…');assert.match(h.element('database-backup-state').textContent!,/Creating and verifying/);
     h.dom.window.document.querySelector<HTMLButtonElement>('[data-panel="task-history"]')!.click();

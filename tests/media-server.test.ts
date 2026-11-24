@@ -1,7 +1,7 @@
+import {dashboardHtml} from './dashboard-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
@@ -89,7 +89,7 @@ function dashboard(){
   const state={config:{enabled:false,allowedUserIds:[],allowedGroupIds:[],endpoints:[]},qq:{connectionCount:1},bridge:{blockers:[]},sessions:[],tasks:[{id:'11111111-1111-1111-1111-111111111111',created_at:Date.now(),source:'qq',status:'completed',prompt:'看图',result:'结果',deliveries:[],inputImageCount:1,attachments:[{...metadata,name:'<img src=x onerror="window.pwned=true">'}],result_images:[{...metadata,name:'outgoing-1.png'}]}]};
   const requests:{url:string;init:any}[]=[],created:string[]=[],revoked:string[]=[];
   let poll!:()=>Promise<void>,mediaReply:()=>Promise<any>=async()=>({ok:true,blob:async()=>new dom.window.Blob([png],{type:'image/png'})});
-  const dom=new JSDOM(readFileSync('public/index.html','utf8'),{url:'http://127.0.0.1:18300/#token=media-ui-token',runScripts:'dangerously',beforeParse(window){
+  const dom=new JSDOM(dashboardHtml(),{url:'http://127.0.0.1:18300/#token=media-ui-token',runScripts:'dangerously',beforeParse(window){
     window.setInterval=((callback:()=>Promise<void>)=>{poll=callback;return 1}) as any;
     (window as any).fetch=async(url:string,init:any)=>{requests.push({url,init});if(url==='/api/status')return {ok:true,json:async()=>structuredClone(state)};if(url.startsWith('/api/tasks?'))return {ok:true,json:async()=>taskHistoryFixture(url,state.tasks)};if(url.includes('/images/'))return mediaReply();throw new Error('Unexpected request')};
     window.URL.createObjectURL=()=>{const value='blob:http://127.0.0.1:18300/image-'+(created.length+1);created.push(value);return value};

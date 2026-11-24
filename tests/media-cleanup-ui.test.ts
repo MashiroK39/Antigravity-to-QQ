@@ -1,11 +1,11 @@
+import {dashboardHtml} from './dashboard-fixture.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 import { taskHistoryFixture } from './task-history-fixture.js';
 
-const html = readFileSync('public/index.html', 'utf8');
+const html = dashboardHtml();
 type Request = { url: string; method: string; body?: any; signal?: AbortSignal };
 type Reply = { ok: boolean; json?: () => Promise<any>; blob?: () => Promise<Blob> };
 function json(value: unknown, ok = true): Reply { return { ok, json: async () => structuredClone(value) }; }
@@ -76,7 +76,7 @@ test('cache settings default off for 30 days and preserve unsaved changes across
     h.input('media-retention-days').value = '45';
     h.input('media-retention-days').dispatchEvent(new h.dom.window.Event('input'));
     h.status.config.mediaRetention = { enabled: false, days: 60 };
-    await h.dom.window.eval('refresh()');
+    await h.dom.window.eval('__dashboard.refresh()');
     assert.equal(h.input('media-retention-enabled').checked, true);
     assert.equal(h.input('media-retention-days').value, '45');
     assert.match(h.element('media-retention-saved').textContent!, /尚未保存/);
@@ -85,7 +85,7 @@ test('cache settings default off for 30 days and preserve unsaved changes across
     assert.deepEqual(h.calls('settings')[0].body, { mediaRetention: { enabled: true, days: 45 } });
     assert.doesNotMatch(h.element('media-retention-saved').textContent!, /尚未保存/);
     h.status.config.mediaRetention = { enabled: false, days: 90 };
-    await h.dom.window.eval('refresh()');
+    await h.dom.window.eval('__dashboard.refresh()');
     assert.equal(h.input('media-retention-days').value, '90', 'saved controls can track later server changes');
   } finally { h.dom.window.close(); }
 });
@@ -116,7 +116,7 @@ test('failed cache settings save preserves the draft and restores the controls',
     h.button('save-media-retention').click();
     await eventually(() => h.element('notice').textContent!.includes('fixture save refused'), 'failure should be visible');
     assert.equal(h.button('save-media-retention').disabled, false);
-    await h.dom.window.eval('refresh()');
+    await h.dom.window.eval('__dashboard.refresh()');
     assert.equal(h.input('media-retention-days').value, '120');
     assert.match(h.element('media-retention-saved').textContent!, /尚未保存/);
   } finally { h.dom.window.close(); }
@@ -147,7 +147,7 @@ test('expired cleanup uses preview retention days and serializes preview and cle
     h.input('media-retention-days').value = '7';
     h.input('media-retention-days').dispatchEvent(new h.dom.window.Event('input'));
     h.button('cleanup-media-expired').click();
-    await h.dom.window.eval("cleanupMedia('all')");
+    await h.dom.window.eval("__dashboard.media.cleanupMedia('all')");
     assert.equal(h.calls('media-cache/preview').length, 1);
     assert.equal(h.button('cleanup-media-all').disabled, true);
     assert.equal(h.button('save-media-retention').disabled, true);
@@ -156,7 +156,7 @@ test('expired cleanup uses preview retention days and serializes preview and cle
     assert.match(h.confirms[0], /保留天数：30 天/);
     assert.deepEqual(h.calls('media-cache/preview')[0].body, { mode: 'expired' });
     assert.deepEqual(h.calls('media-cache/cleanup')[0].body, { planId: 'fixture-plan' });
-    await h.dom.window.eval("cleanupMedia('expired')");
+    await h.dom.window.eval("__dashboard.media.cleanupMedia('expired')");
     assert.equal(h.calls('media-cache/cleanup').length, 1);
     assert.equal(h.button('refresh-media-cache').disabled, true);
     pendingCleanup.resolve(json(h.result));
@@ -171,7 +171,7 @@ test('successful cleanup revokes displayed images and marks task previews unavai
   const h = dashboard({ tasks: [imageTask()] });
   try {
     await h.ready();
-    await h.dom.window.eval("loadTaskImages('cleanup-fixture','input')");
+    await h.dom.window.eval("__dashboard.history.loadTaskImages('cleanup-fixture','input')");
     assert.equal(h.dom.window.document.querySelectorAll('#tasks img').length, 1);
     h.button('cleanup-media-all').click();
     await eventually(() => h.element('media-cache-last-run').textContent!.includes('释放 2.0 MiB') && !h.button('cleanup-media-all').disabled, 'completed result should render');
@@ -181,7 +181,7 @@ test('successful cleanup revokes displayed images and marks task previews unavai
     assert.match(h.element('tasks').textContent!, /Anonymous image fixture.*A green square/s, 'text history stays visible');
     assert.match(h.element('media-cache-summary').textContent!, /总占用 0 B/);
     const before = h.requests.length;
-    await h.dom.window.eval("loadTaskImages('cleanup-fixture','input')");
+    await h.dom.window.eval("__dashboard.history.loadTaskImages('cleanup-fixture','input')");
     assert.equal(h.requests.length, before, 'marked tasks must not request old images');
   } finally { h.dom.window.close(); }
 });
@@ -191,11 +191,11 @@ test('cleanup marker arriving during image download aborts it and never exposes 
   const h = dashboard({ tasks: [imageTask()], handle: request => request.url.includes('/images/') ? pendingImage.promise : undefined });
   try {
     await h.ready();
-    const loading = h.dom.window.eval("loadTaskImages('cleanup-fixture','input')");
+    const loading = h.dom.window.eval("__dashboard.history.loadTaskImages('cleanup-fixture','input')");
     await eventually(() => h.requests.some(request => request.url.includes('/images/')), 'preview should start');
     const request = h.requests.find(request => request.url.includes('/images/'))!;
     h.status.tasks[0].media_cleaned_at = 1700000000100;
-    await h.dom.window.eval('refresh()');
+    await h.dom.window.eval('__dashboard.refresh()');
     assert.equal(request.signal?.aborted, true);
     pendingImage.resolve({ ok: true, blob: async () => new h.dom.window.Blob(['abc'], { type: 'image/png' }) as unknown as Blob });
     await loading;
@@ -257,7 +257,7 @@ test('automatic cleanup running state blocks mutation until refreshed, and shows
     assert.equal(h.button('cleanup-media-expired').disabled, true);
     assert.equal(h.button('save-media-retention').disabled, true);
     assert.equal(h.button('refresh-media-cache').disabled, false);
-    await h.dom.window.eval("cleanupMedia('all')");
+    await h.dom.window.eval("__dashboard.media.cleanupMedia('all')");
     assert.equal(h.calls('media-cache/preview').length, 0);
     h.stats.running = false;
     h.stats.lastRun = { ...h.result, automatic: true, errors: ['fixture task was skipped'] };

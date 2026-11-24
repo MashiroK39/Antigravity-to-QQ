@@ -6,12 +6,14 @@ import type { QuestionAnswer, QuestionRunSnapshot } from './desktop-questions.js
 import { ANSWER_USAGE, parseAnswer, questionAnswer } from './question-commands.js';
 import {APPROVAL_USAGE,approvalCommand,permissionForDecision,approvalLabels} from './approvals.js';
 import { GROUP_APPROVAL_DISABLED, GROUP_TOOL_DENIED } from './group-guard-policy.js';
+import type {Locator} from './desktop.js';
 
 type Hooks={available:()=>boolean;authorized:(route:Route)=>boolean;send:(route:Route,text:string)=>Promise<void>;
   finish:(run:QuestionRun,snapshot:QuestionRunSnapshot)=>Promise<void>;error:(error:unknown)=>void;now?:()=>number;
-  activity?:(task:QuestionRun['task'],active:boolean)=>void};
+  activity?:(task:QuestionRun['task'],active:boolean)=>void;resolveBase?:(binding:QuestionRun['binding'])=>Promise<Locator>};
 export class QuestionRelay {
   get busy(){return this.working.size>0;}
+  busyFor(taskId:string){return this.working.has(taskId);}
   private polling?:Promise<void>;
   private working=new Set<string>();
   private operations=new Set<Promise<unknown>>();
@@ -32,7 +34,7 @@ export class QuestionRelay {
       ?this.store.listPrivateConversations(run.task.route).some(row=>!row.missing&&row.binding.conversationKey===run.binding.conversationKey)
       :this.store.getSession(run.task.session_key)?.binding?.conversationKey===run.binding.conversationKey);
   }
-  private async base(run:QuestionRun){return this.desktop.resolveWindow(this.config.endpoints,this.config.desktop??run.binding,{signal:AbortSignal.timeout(4000)});}
+  private async base(run:QuestionRun){return this.hooks.resolveBase?this.hooks.resolveBase(run.binding):this.desktop.resolveWindow(this.config.endpoints,this.config.desktop??run.binding,{signal:AbortSignal.timeout(4000)});}
   private async read(run:QuestionRun){
     if(!this.belongs(run))throw new Error('提问所属 QQ 会话或白名单已变化，未提交答案。');
     const base=await this.base(run);

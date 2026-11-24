@@ -1,3 +1,4 @@
+import {dashboardHtml} from './dashboard-fixture.js';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -63,7 +64,7 @@ test('management API requires a Bearer or browser session, local Host and same O
 
 test('dashboard renders user messages as text and clears bootstrap token from the URL',async()=>{
   const status={config:{enabled:false,allowedUserIds:['123456789'],allowedGroupIds:[],endpoints:['http://127.0.0.1:9222']},qq:{connectionCount:0},bridge:{blockers:[]},tasks:[{id:'test-123456789',created_at:Date.now(),source:'local',status:'completed',prompt:'<img src=x onerror="window.pwned=true">',result:'hello <script>bad()</script>',deliveries:[]}]};
-  const dom=new JSDOM(readFileSync('public/index.html','utf8'),{url:'http://127.0.0.1:18300/#token=test-token',runScripts:'dangerously',beforeParse(window){(window as any).fetch=async(url:string)=>({ok:true,json:async()=>url.startsWith('/api/tasks?')?taskHistoryFixture(url,status.tasks):status});}});
+  const dom=new JSDOM(dashboardHtml(),{url:'http://127.0.0.1:18300/#token=test-token',runScripts:'dangerously',beforeParse(window){(window as any).fetch=async(url:string)=>({ok:true,json:async()=>url.startsWith('/api/tasks?')?taskHistoryFixture(url,status.tasks):status});}});
   try{
     await new Promise(r=>setTimeout(r,30));
     assert.equal(dom.window.location.hash,'');assert.equal(dom.window.sessionStorage.getItem('agyQQToken'),'test-token');
@@ -92,7 +93,7 @@ function qrDashboard(decode: () => Promise<void>) {
   const requests: string[] = [];
   const objectUrls: string[] = [];
   const revokedUrls: string[] = [];
-  const dom = new JSDOM(readFileSync('public/index.html', 'utf8'), {
+  const dom = new JSDOM(dashboardHtml(), {
     url: 'http://127.0.0.1:18300/#token=qr-test-token', runScripts: 'dangerously',
     beforeParse(window) {
       (window as any).fetch = async (url: string) => {
@@ -361,7 +362,7 @@ test('access settings restore and edit admin QQ IDs, retain drafts across pollin
   const status={config:{enabled:true,allowedUserIds:['12345','23456','34567'],adminUserIds:['12345'],allowedGroupIds:['45678'],endpoints:['http://127.0.0.1:9222']},qq:{connectionCount:1},bridge:{blockers:[]},tasks:[],sessions:[]};
   const saves:Record<string,unknown>[]=[];
   let poll!:()=>Promise<void>;
-  const dom=new JSDOM(readFileSync('public/index.html','utf8'),{url:'http://127.0.0.1:18300/#token=admin-ui-test',runScripts:'dangerously',beforeParse(window){
+  const dom=new JSDOM(dashboardHtml(),{url:'http://127.0.0.1:18300/#token=admin-ui-test',runScripts:'dangerously',beforeParse(window){
     window.setInterval=((callback:()=>Promise<void>)=>{poll=callback;return 1;}) as any;
     (window as any).fetch=async(url:string,options:RequestInit={})=>{
       assert.equal((options.headers as Record<string,string>).Authorization,'Bearer admin-ui-test');
@@ -404,7 +405,7 @@ test('dashboard edits human-readable group policies, preserves drafts during ref
     sessions: [{ key: 'self:group:123456', selfId: '55555', kind: 'group', peerId: '123456', binding: { conversationTitle: attack, conversationKey: 'id:group' } }, { key: 'self:private:11111', selfId: '55555', kind: 'private', peerId: '11111' }],
   };
   const saves: Record<string, any>[] = [];
-  const dom = new JSDOM(readFileSync('public/index.html', 'utf8'), {
+  const dom = new JSDOM(dashboardHtml(), {
     url: 'http://127.0.0.1:18300/#token=policy-token', runScripts: 'dangerously',
     beforeParse(window) {
       (window as any).fetch = async (url: string, options: any) => {
@@ -528,7 +529,7 @@ test('generation editor loads actual options, preserves unknown and unsaved valu
   };
   let failRead = true, readCalls = 0;
   const saves: Record<string, any>[] = [];
-  const dom = new JSDOM(readFileSync('public/index.html', 'utf8'), {
+  const dom = new JSDOM(dashboardHtml(), {
     url: 'http://127.0.0.1:18300/#token=generation-token', runScripts: 'dangerously',
     beforeParse(window) {
       (window as any).fetch = async (url: string, options: any) => {
@@ -586,7 +587,7 @@ test('generation editor loads actual options, preserves unknown and unsaved valu
 test('receipt checkbox restores false, preserves unsaved changes during polling, and saves boolean values', async () => {
   const status = { config: { enabled: false, allowedUserIds: [], allowedGroupIds: [], endpoints: [], replyOnReceipt: false }, qq: { connectionCount: 1 }, bridge: { blockers: [] }, tasks: [], sessions: [] };
   const saves: Record<string, unknown>[] = [];
-  const dom = new JSDOM(readFileSync('public/index.html','utf8'), {
+  const dom = new JSDOM(dashboardHtml(), {
     url:'http://127.0.0.1:18300/#token=receipt-token',runScripts:'dangerously',
     beforeParse(window) {
       (window as any).fetch = async (url: string, options: any) => {

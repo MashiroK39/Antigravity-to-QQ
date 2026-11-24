@@ -1,12 +1,12 @@
 import {createHash,randomBytes} from 'node:crypto';
 import type {Config} from './config.js';
-import {messageKey,Store,type Task} from './store.js';
-import type {DesktopBridge} from './desktop.js';
+import {messageKey,sessionKey,Store,type Task} from './store.js';
+import type {DesktopBridge,Locator} from './desktop.js';
 import type {IncomingMessage,DesktopBinding} from './types.js';
 import type {RecoveryState} from './admin-dom.js';
 type Desktop=Pick<DesktopBridge,'resolveAdminWindow'|'recoveryState'|'captureAdminPage'|'clearAdminComposer'>;
 type Proof={action:'clear'|'resolve';taskId:string;actor:string;selfId:string;expires:number;revision:string;state:RecoveryState;binding:DesktopBinding;routing:string};
-type Hooks={available:()=>boolean;assertIdle:()=>void;lease:<T>(work:()=>Promise<T>)=>Promise<T>;status:()=>{activeTaskId?:string};send:(route:IncomingMessage,text:string,png?:Buffer)=>Promise<unknown>;now?:()=>number};
+type Hooks={available:()=>boolean;assertIdle:(taskId?:string)=>void;lease:<T>(work:()=>Promise<T>)=>Promise<T>;status:()=>{activeTaskId?:string;activeTaskIds?:string[];parallelLimit?:number};send:(route:IncomingMessage,text:string,png?:Buffer)=>Promise<unknown>;now?:()=>number};
 const usage='运维指令（仅运维控制者私聊）：\n/admin status\n/admin screenshot [任务编号]\n/admin clear <任务编号> [确认码]\n/admin resolve <任务编号> [确认码]\nclear / resolve 先不带确认码查看现场，再携带返回的确认码执行；确认码两分钟有效。';
 const fingerprint=(state:RecoveryState)=>createHash('sha256').update(JSON.stringify(state)).digest('hex');
 export class AdminRelay {
@@ -44,7 +44,7 @@ export class AdminRelay {
     if(!binding?.conversationKey.startsWith('id:'))throw Error('任务没有可核对的桌面会话，不能远程清理或恢复。');
     return binding;
   }
-  private async base(binding?:DesktopBinding){return this.desktop.resolveAdminWindow(this.config.endpoints,binding??this.config.desktop);}
+  private async base(binding?:Locator){return this.desktop.resolveAdminWindow(this.config.endpoints,binding??this.config.desktop);}
   private safeState(state:RecoveryState,binding:DesktopBinding){
     if(state.conversationKey!==binding.conversationKey)throw Error('当前窗口不是目标任务的会话，未修改现场。请先查看 /admin screenshot。');
     if(!state.nativeIdle||state.busy||state.waiting)throw Error('桌面仍在运行、等待人工交互或无法确认原生空闲，不能清理或标记已处理。可先截图核对，必要时用 /stop 停止原会话任务。');
@@ -65,10 +65,10 @@ export class AdminRelay {
   private async execute(message:IncomingMessage,action:string,args:string[]){
     this.check(message);
     if(action==='status'){
-      const blockers=this.store.blockers(),active=this.hooks.status().activeTaskId;
-      const lines=[`桥接：${this.config.enabled?'启用':'暂停'}；当前执行：${active?.slice(0,8)??'无'}；阻塞任务：${blockers.length}`];
+      const status=this.hooks.status(),blockers=this.store.blockers(),active=(status.activeTaskIds??(status.activeTaskId?[status.activeTaskId]:[])).map(id=>id.slice(0,8)).join('、');
+      const lines=[`桥接：${this.config.enabled?'启用':'暂停'}；当前执行：${active||'无'}；阻塞任务：${blockers.length}${status.parallelLimit&&status.parallelLimit>1?'\n最多 '+status.parallelLimit+' 个独立主窗口并行；待核对仅隔离对应 QQ 会话和窗口。':''}`];
       for(const task of blockers.slice(0,10))lines.push(`${task.id.slice(0,8)} · ${task.status} · ${task.route.kind==='group'?'群 '+task.route.groupId:'私聊 '+task.route.userId}\n${(task.error??'').slice(0,160)}`);
-      try{const state=await this.desktop.recoveryState(await this.base());lines.push(`桌面：${state.conversationTitle}\n运行 ${state.busy?'是':'否'}；等待确认 ${state.waiting?'是':'否'}；原生空闲 ${state.nativeIdle?'已确认':'未确认'}；草稿 ${state.draft.length} 字；附件 ${state.attachments.length}；规则 ${state.rules.length}`);}catch{lines.push('桌面状态暂不可读；请检查 Antigravity 调试服务。');}
+      try{const state=await this.desktop.recoveryState(await this.base(this.store.getSession(sessionKey(message))?.binding));lines.push(`桌面：${state.conversationTitle}\n运行 ${state.busy?'是':'否'}；等待确认 ${state.waiting?'是':'否'}；原生空闲 ${state.nativeIdle?'已确认':'未确认'}；草稿 ${state.draft.length} 字；附件 ${state.attachments.length}；规则 ${state.rules.length}`);}catch{lines.push('桌面状态暂不可读；请检查 Antigravity 调试服务。');}
       this.check(message);await this.hooks.send(message,lines.join('\n\n'));return;
     }
     if(action==='screenshot'){
@@ -76,7 +76,7 @@ export class AdminRelay {
       if(last!==undefined&&this.now()-last<5000)throw Error('截图请求过于频繁，请间隔 5 秒再试。');
       this.screenshots.set(key,this.now());
       const task=args[0]?this.store.adminTask(args[0]):undefined;
-      const shot=await this.desktop.captureAdminPage(await this.base(task?this.binding(task):undefined));
+      const shot=await this.desktop.captureAdminPage(await this.base(task?this.store.taskWorker(task.id)??this.binding(task):this.store.getSession(sessionKey(message))?.binding));
       this.check(message);
       const id=this.store.beginAdminAudit('screenshot',message.userId,message.selfId,task?.id,{title:shot.title});
       try{await this.hooks.send(message,`Antigravity 当前页面：${shot.title}${task?'\n关联任务 '+task.id.slice(0,8)+'；本图是该窗口当前页面，未切换会话。':''}\n${shot.restored?'已临时恢复窗口并尝试还原最小化。':'直接截图。'}${shot.restoreWarning?'\n'+shot.restoreWarning:''}\n截图不包含 Windows 原生对话框。`,shot.png);this.store.finishAdminAudit(id,'completed',{bytes:shot.png.length});}
@@ -87,9 +87,9 @@ export class AdminRelay {
     const task=this.store.adminTask(args[0]);
     if(!['uncertain','waiting'].includes(task.status))throw Error('仅能处理待核对或等待确认的任务；已结束和排队任务不会被修改。');
     await this.hooks.lease(async()=>{
-      this.check(message);this.hooks.assertIdle();
+      this.check(message);this.hooks.assertIdle(task.id);
       const binding=this.binding(task),base=await this.base(binding),state=await this.desktop.recoveryState(base);
-      this.check(message);this.hooks.assertIdle();this.safeState(state,binding);
+      this.check(message);this.hooks.assertIdle(task.id);this.safeState(state,binding);
       if(action==='clear')this.ownsDraft(task,state);
       else if(state.draft||state.rules.length||state.attachments.length)throw Error('输入框仍有草稿、规则或附件，请先用 /admin clear 核对并清理。');
       const revision=this.store.adminRevision(task.id),routing=this.routing();
@@ -101,7 +101,7 @@ export class AdminRelay {
       }
       const code=args[1].toUpperCase(),proof=this.proofs.get(code);this.proofs.delete(code);
       if(!proof||proof.expires<this.now()||proof.actor!==message.userId||proof.selfId!==message.selfId||proof.action!==action||proof.taskId!==task.id||proof.revision!==revision||proof.routing!==routing||fingerprint(proof.state)!==fingerprint(state))throw Error('确认码失效、来源不符或现场已变化，请重新不带确认码查看现场。');
-      const finalCheck=()=>{this.check(message);this.hooks.assertIdle();if(this.store.adminRevision(task.id)!==revision||this.routing()!==routing)throw Error('任务或连接设置已变化，停止操作。');};
+      const finalCheck=()=>{this.check(message);this.hooks.assertIdle(task.id);if(this.store.adminRevision(task.id)!==revision||this.routing()!==routing)throw Error('任务或连接设置已变化，停止操作。');};
       finalCheck();
       const audit=this.store.beginAdminAudit(action,message.userId,message.selfId,task.id,{state,revision});
       try{

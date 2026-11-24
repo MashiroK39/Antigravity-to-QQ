@@ -12,7 +12,7 @@ import type { QuestionRun } from './store.js';
 import type { QuestionRunSnapshot } from './desktop-questions.js';
 import type { MediaStore } from './media.js';
 import { MEDIA_LIMITS } from './media.js';
-import type { ConversationSession, DesktopBinding, DesktopImage, IncomingMessage, QuotedMessage, Route, TaskFile } from './types.js';
+import type { ConversationSession, DesktopBinding, DesktopImage, DesktopResult, IncomingMessage, QuotedMessage, Route, TaskFile } from './types.js';
 import type { FileStore } from './files.js';
 import { modelCommand, generationDescription, MODEL_USAGE } from './conversation-generation.js';
 import { TypingIndicator } from './typing-indicator.js';
@@ -20,6 +20,8 @@ import { attachNumber } from './desktop-recents.js';
 import { ReceiptNotices } from './receipt-notices.js';
 import { GROUP_CHAT_ONLY } from './group-guard-policy.js';
 import { AdminRelay } from './admin-relay.js';
+import type { TaskWindowPool, WindowLease } from './desktop-pool.js';
+import type {Locator} from './desktop.js';
 type TaskMedia = Pick<MediaStore,'cacheIncoming'|'createOutputDirectory'|'collectOutputs'> & Partial<Pick<MediaStore,'readStoredImage'>>;
 
 export function splitText(text: string, max = 1400): string[] {
@@ -49,13 +51,18 @@ function conversationTitle(binding: DesktopBinding, title = binding.conversation
   if (/^【QQ 会话：QQ 私聊 \d+】/.test(display)) return '尚无可用标题';
   return Array.from(display || '未命名对话').slice(0,120).join('');
 }
+type ActiveTask = { task: Task; binding?: DesktopBinding; desktopStarted: boolean; submissionAttempted?:boolean;result?:DesktopResult;abort: AbortController; cancelRequested?: boolean; cancelling?: Promise<void>; bindingReady: Promise<void>; ready:()=>void; settled:Promise<void>; finish:()=>void };
 export class Coordinator {
   private questions:QuestionRelay;
   private admin:AdminRelay;
   private adminMaintenance=false;
   private typing:TypingIndicator;
   private receipts:ReceiptNotices;
-  private active?: { task: Task; binding?: DesktopBinding; desktopStarted: boolean; abort: AbortController; cancelRequested?: boolean; cancelling?: Promise<void>; bindingReady: Promise<void>; ready:()=>void; settled:Promise<void>; finish:()=>void };
+  private running = new Map<string,ActiveTask>();
+  private jobs = new Map<string,Promise<void>>();
+  private lastServed=new Map<string,number>();
+  private dispatchSequence=0;
+  private get active():ActiveTask|undefined { return this.running.values().next().value; }
   private pumping = false;
   private mergeTimer?: NodeJS.Timeout;
   private stopping = false;
@@ -68,7 +75,7 @@ export class Coordinator {
   private replyError?:string;
   private replyBackfillAttempts=new Map<string,number>();
   lastError?: string;
-  constructor(readonly config: Config, readonly store: Store, readonly qq: OneBotServer, readonly desktop: DesktopBridge, private readonly options: {random?:()=>number;now?:()=>number;media?:TaskMedia;files?:FileStore} = {}) {
+  constructor(readonly config: Config, readonly store: Store, readonly qq: OneBotServer, readonly desktop: DesktopBridge, private readonly options: {random?:()=>number;now?:()=>number;media?:TaskMedia;files?:FileStore;windowPool?:TaskWindowPool} = {}) {
     this.typing=new TypingIndicator(qq,()=>config.enabled&&(config.typingIndicator??true)&&!this.qqLoginMaintenance&&!this.stopping);
     this.receipts=new ReceiptNotices(qq,{
       available:()=>!this.qqLoginMaintenance&&!this.stopping,
@@ -81,6 +88,7 @@ export class Coordinator {
     });
     this.questions=new QuestionRelay(config,store,desktop,{
       available:()=>config.enabled&&!this.qqLoginMaintenance&&!this.stopping&&!this.adminMaintenance,
+      resolveBase:this.options.windowPool?(binding=>this.resolveDesktopWindow(binding)):undefined,
       authorized:route=>this.authorized(route),now:options.now,
       send:async(route,text)=>{for(const part of splitText(text))await qq.send(route,part);},
       finish:(run,snapshot)=>this.finishQuestionRun(run,snapshot),error:error=>this.recordError(error),
@@ -89,8 +97,13 @@ export class Coordinator {
     this.admin=new AdminRelay(config,store,desktop,{
       available:()=>!this.qqLoginMaintenance&&!this.stopping,
       status:()=>this.getStatus(),now:options.now,
-      assertIdle:()=>{
-        if(this.active||this.delivering.size||this.questions.busy||this.replyPoll||qq.getStatus?.().pendingRequests)throw Error('仍有运行、发送或交互操作，未修改现场；请稍后重试。');
+      assertIdle:taskId=>{
+        if(this.options.windowPool&&taskId){
+          const task=this.store.get(taskId),location=this.store.taskWorker(taskId)??this.store.taskDesktopBinding(taskId);
+          const others=[...this.running.values()].map(active=>active.task).concat(this.store.questionRuns().map(run=>run.task));
+          const conflict=others.some(other=>{const otherLocation=this.store.taskWorker(other.id)??this.store.taskDesktopBinding(other.id);return this.running.has(taskId)||other.id!==taskId&&(other.session_key===task?.session_key||!!location&&otherLocation?.targetId===location.targetId&&otherLocation?.endpoint===location.endpoint);});
+          if(conflict||this.delivering.has(taskId)||this.questions.busyFor(taskId))throw Error('目标会话仍有运行、发送或交互操作，未修改现场；请稍后重试。');
+        }else if(this.active||this.delivering.size||this.questions.busy||this.replyPoll||qq.getStatus?.().pendingRequests)throw Error('仍有运行、发送或交互操作，未修改现场；请稍后重试。');
       },
       lease:async work=>{
         if(this.adminMaintenance)throw Error('运维恢复正在进行，请稍后重试。');
@@ -110,12 +123,26 @@ export class Coordinator {
     return route.kind === 'private' ? this.config.allowedUserIds.includes(route.userId)
       : !!route.groupId && this.config.allowedGroupIds.includes(route.groupId);
   }
-  getStatus() { return { activeTaskId: this.active?.task.id, blockers: this.store.blockers().map(t=>t.id), lastError: this.lastError,adminMaintenance:this.adminMaintenance }; }
+  async resolveDesktopWindow(preferred?:Locator,signal:AbortSignal=AbortSignal.timeout(4000)):Promise<Locator>{
+    const endpoints=this.config.endpoints;
+    if(!this.options.windowPool)return this.desktop.resolveWindow(endpoints,this.config.desktop??preferred,{signal});
+    let last:unknown;
+    for(const candidate of [preferred,this.config.desktop,...(this.options.windowPool.locators?.()??[])]){
+      if(!candidate||!endpoints.includes(candidate.endpoint))continue;
+      try{return await this.desktop.resolveWindow(endpoints,candidate,{signal});}catch(error){last=error;signal.throwIfAborted();}
+    }
+    if(last)throw last;
+    return this.desktop.resolveWindow(endpoints,undefined,{signal});
+  }
+  getStatus() {
+    const activeTaskIds=[...new Set([...this.running.keys(),...this.store.questionRuns().filter(run=>run.task.status==='running').map(run=>run.task.id),...this.delivering])];
+    return { activeTaskId:activeTaskIds[0],activeTaskIds,runningTaskIds:activeTaskIds.filter(id=>this.store.get(id)?.status==='running'),parallelLimit:this.options.windowPool?.limit??1,workers:this.options.windowPool?.getStatus()??[],blockers:this.store.blockers().map(t=>t.id),lastError:this.lastError,adminMaintenance:this.adminMaintenance };
+  }
   setQqLoginMaintenance(active: boolean): void { this.qqLoginMaintenance = active;this.typing.sync(); }
   syncTyping():void {
     this.typing.sync();
-    if(this.active&&!this.active.cancelRequested&&this.active.task.source==='qq'&&this.store.get(this.active.task.id)?.status==='running')
-      this.typing.begin(this.active.task.id,this.active.task.route);
+    for(const active of this.running.values())if(!active.cancelRequested&&active.task.source==='qq'&&this.store.get(active.task.id)?.status==='running')
+      this.typing.begin(active.task.id,active.task.route);
   }
   startReplyMonitoring():void {
     if(this.replyTimer)return;
@@ -144,7 +171,7 @@ export class Coordinator {
         : this.store.getSession(watch.task.session_key)?.binding?.conversationKey===watch.binding.conversationKey;
       if(!belongs){this.store.closeReplyWatch(watch.task.id);continue;}
       try {
-        const base=await this.desktop.resolveWindow(this.config.endpoints,this.config.desktop??watch.binding,{signal:AbortSignal.timeout(4000)});
+        const base=await this.resolveDesktopWindow(watch.binding);
         const update=await this.desktop.readConversationReplies(base,watch.binding.conversationKey,watch.turn);
         const normalized=(text:string)=>text.replace(/\s+/g,' ').trim();
         if(normalized(update.prompt)!==normalized(watch.prompt))throw new Error('后续回复原消息校验不一致，未发送。');
@@ -194,7 +221,7 @@ export class Coordinator {
         : [this.store.getSession(task.session_key)?.binding].filter((binding):binding is DesktopBinding=>!!binding);
       const matches:Array<{binding:DesktopBinding;turn:number;prompt:string;replies:number}>=[];
       for(const binding of bindings)try {
-        const base=await this.desktop.resolveWindow(this.config.endpoints,this.config.desktop??binding,{signal:AbortSignal.timeout(4000)});
+        const base=await this.resolveDesktopWindow(binding);
         const snapshot=await this.desktop.readConversationReplies(base,binding.conversationKey,task.submitted_prompt!);
         let text='';
         for(let i=0;i<snapshot.replies.length;i++) {
@@ -229,7 +256,7 @@ export class Coordinator {
     const titles = new Map<string,string>(), projectNames = new Map<string,string>();
     await Promise.all([...batches.values()].map(async ({preferred,keys})=>{
       try {
-        const base = selected ?? await this.desktop.resolveWindow(endpoints,preferred,{signal:AbortSignal.timeout(4000)});
+        const base = this.options.windowPool?await this.resolveDesktopWindow(preferred):selected ?? await this.desktop.resolveWindow(endpoints,preferred,{signal:AbortSignal.timeout(4000)});
         for (const [key,title] of await this.desktop.readConversationTitles(base,keys)) titles.set(key,title);
         if (histories.some(history=>history.rows.some(row=>row.binding.project)))
           for (const project of await this.desktop.listProjects(base)) projectNames.set(project.id,project.name);
@@ -293,7 +320,7 @@ export class Coordinator {
     if (projectCommand && command === '/project') {
       try {
         const saved = this.store.getSession(sessionKey(message))?.binding;
-        const base = this.config.desktop ?? await this.desktop.resolveWindow(this.config.endpoints,saved,{signal:AbortSignal.timeout(4000)});
+        const base = await this.resolveDesktopWindow(saved);
         this.store.saveProjectChoices(message,await this.desktop.listProjects(base));
         const choices = this.store.listProjectChoices(message);
         const text = choices.length ? ['可选的 Antigravity 项目',...choices.map(item=>`${item.number}. ${item.project.name}`),'发送 /project <编号> 在项目中创建并绑定新对话，例如 /project 1。'].join('\n')
@@ -327,16 +354,17 @@ export class Coordinator {
     }
     if (control && command === '/status') {
       const key=sessionKey(message), session=this.store.getSession(key);
-      const active = this.active?.task.session_key === key ? this.active.task.id.slice(0,8) : '无';
+      const active = [...this.running.values()].find(item=>item.task.session_key===key)?.task.id.slice(0,8)??'无';
       await this.notice(message, `桥接：${this.config.enabled ? '已启用' : '已暂停'}\n来源：${sessionLabel(message)}\n会话：${session?.binding?.conversationTitle || '尚未建立独立会话'}\n当前会话任务：${active}\n当前会话待核对任务：${this.store.blockers().filter(t=>t.session_key===key).length}`);
       return;
     }
     if (control && command === '/stop') {
       if (!this.config.allowedUserIds.includes(message.userId)) { await this.notice(message,'只有控制者白名单中的用户可停止任务。'); return; }
-      if (this.active?.task.session_key === sessionKey(message)) {
-        const state=this.store.get(this.active.task.id)?.status;
+      const active=[...this.running.values()].find(item=>item.task.session_key===sessionKey(message));
+      if (active) {
+        const state=this.store.get(active.task.id)?.status;
         if(state && !['queued','running','waiting','uncertain'].includes(state)) await this.notice(message,'桌面本轮已结束，正在回传结果；当前发送无法撤回。');
-        else {await this.cancel(this.active.task.id);await this.notice(message,'已请求停止当前会话任务。');}
+        else {await this.cancel(active.task.id);await this.notice(message,'已请求停止当前会话任务。');}
       }
       else {
         const run=this.store.questionRuns().find(run=>run.task.session_key===sessionKey(message));
@@ -396,28 +424,64 @@ export class Coordinator {
     const task = this.store.enqueue({selfId:'local',kind:'private',userId:'local',messageId:randomUUID(),text:prompt.trim(),segments:[]},'local')!;
     void this.pump(); return task;
   }
-  async pump(): Promise<void> {
-    if (this.pumping || this.stopping) return;
-    clearTimeout(this.mergeTimer);
-    this.pumping = true;
-    try {
-      while (!this.stopping && this.config.enabled && !this.adminMaintenance && !this.store.blockers().length) {
-        const now = Date.now();
-        const task = this.store.next(now);
-        if (!task) {
-          const due = this.store.nextMergeDeadline();
-          if (due !== null) this.mergeTimer = setTimeout(() => { void this.pump(); }, Math.max(1,due-now));
+  private taskConversation(task:Task):string|undefined {
+    if(task.operation==='new_session'||task.operation==='project_session')return;
+    if(task.attach_binding)return task.attach_binding.conversationKey;
+    const number=task.operation==='switch_session'?switchSessionNumber(task.prompt):task.operation==='rename_session'?renameSessionArgs(task.prompt)?.number:undefined;
+    if(number)return this.store.listPrivateConversations(task.route).find(row=>row.number===number)?.binding.conversationKey;
+    return this.store.getSession(task.session_key)?.binding?.conversationKey;
+  }
+  private taskProject(task:Task):string|undefined {
+    if(task.operation==='new_session')return;
+    if(task.attach_binding)return task.attach_binding.project?.id;
+    const number=task.operation==='switch_session'?switchSessionNumber(task.prompt):task.operation==='rename_session'?renameSessionArgs(task.prompt)?.number:undefined;
+    if(number)return this.store.listPrivateConversations(task.route).find(row=>row.number===number)?.binding.project?.id;
+    return task.project?.id??this.store.getSession(task.session_key)?.binding?.project?.id;
+  }
+  async pump():Promise<void>{
+    if(this.pumping||this.stopping)return;
+    clearTimeout(this.mergeTimer);this.mergeTimer=undefined;this.pumping=true;
+    const pool=this.options.windowPool;
+    try{
+      while(!this.stopping&&this.config.enabled&&!this.qqLoginMaintenance&&!this.adminMaintenance&&this.running.size<(pool?.limit??1)){
+        if(!pool&&this.store.blockers().length)break;
+        const deliveryTasks=[...this.delivering].map(id=>this.store.get(id)).filter((task):task is Task=>!!task);
+        const occupied=[...new Map([...this.running.values()].map(item=>[item.task.id,item.task] as const).concat(this.store.questionRuns().map(run=>[run.task.id,run.task] as const),deliveryTasks.map(task=>[task.id,task] as const))).values()],blocked=this.store.blockers();
+        const excluded=[...occupied,...blocked],sessions=new Set(excluded.map(task=>task.session_key));
+        const conversations=new Set(excluded.map(task=>this.taskConversation(task)).filter(Boolean));
+        const projects=new Set(excluded.map(task=>this.taskProject(task)).filter(Boolean));
+        const heads=pool?this.store.queuedHeads(Date.now()).sort((a,b)=>(this.lastServed.get(a.session_key)??0)-(this.lastServed.get(b.session_key)??0)):[this.store.next(Date.now())].filter((task):task is Task=>!!task);
+        let started=false,retry=false;
+        for(const task of heads){
+          if(pool&&(sessions.has(task.session_key)||(this.taskConversation(task)&&conversations.has(this.taskConversation(task)))||(this.taskProject(task)&&projects.has(this.taskProject(task)))))continue;
+          if(task.source==='local'&&(occupied.length||blocked.length)||occupied.some(task=>task.source==='local'))continue;
+          if(task.source==='qq'&&!this.authorized(task.route)){this.store.update(task.id,'cancelled',undefined,'发送者已不在白名单中');started=true;break;}
+          let lease:WindowLease|undefined;
+          if(pool&&task.source==='qq'){
+            try{lease=await pool.acquire(task,[...this.config.endpoints],this.config.desktop);}catch(error){this.recordError(error);retry=true;continue;}
+            if(!lease){retry=true;const workers=pool.getStatus();if(workers.length>=pool.limit&&workers.every(worker=>worker.taskId||worker.blockedTaskIds.length))break;continue;}
+          }
+          if(this.stopping||!this.config.enabled||this.qqLoginMaintenance||this.adminMaintenance||this.store.get(task.id)?.status!=='queued'){lease?.release();break;}
+          if(task.source==='qq'&&!this.authorized(task.route)){lease?.release();this.store.update(task.id,'cancelled',undefined,'发送者已不在白名单中');started=true;break;}
+          const job=this.executeTask(task,lease).catch(error=>this.recordError(error)).finally(()=>{lease?.release();this.jobs.delete(task.id);if(pool)void this.pump();});
+          this.jobs.set(task.id,job);this.lastServed.set(task.session_key,++this.dispatchSequence);started=true;
+          if(!pool)await job;
           break;
         }
-        if (task.source === 'qq' && !this.authorized(task.route)) { this.store.update(task.id,'cancelled',undefined,'发送者已不在白名单中'); continue; }
+        if(!started){if(retry)this.mergeTimer=setTimeout(()=>{void this.pump()},1500);break;}
+      }
+      if(!this.mergeTimer){const due=this.store.nextMergeDeadline();if(due!==null&&due>Date.now())this.mergeTimer=setTimeout(()=>{void this.pump()},Math.max(1,due-Date.now()));}
+    }finally{this.pumping=false;}
+  }
+  private async executeTask(task:Task,lease?:WindowLease):Promise<void>{
         const selected = this.config.desktop ? {...this.config.desktop} : undefined;
         const endpoints = [...this.config.endpoints];
         let generation = {...this.config.generation};
         const abort = new AbortController();
         let ready!:()=>void, finish!:()=>void;
         const bindingReady=new Promise<void>(resolve=>{ready=resolve}), settled=new Promise<void>(resolve=>{finish=resolve});
-        const active = {task,abort,bindingReady,ready,settled,finish,desktopStarted:false} as NonNullable<Coordinator['active']>;
-        this.active = active;
+        const active = {task,abort,bindingReady,ready,settled,finish,desktopStarted:false,...(this.options.windowPool?{submissionAttempted:false}:{})} as ActiveTask;
+        this.running.set(task.id,active);
         this.store.update(task.id,'running');
         if(task.source==='qq')this.typing.begin(task.id,task.route);
         let notifiedWaiting = false;
@@ -428,16 +492,16 @@ export class Coordinator {
           if(groupChatOnly&&task.operation!=='message')throw Error(GROUP_CHAT_ONLY);
           if(groupChatOnly&&task.input_files?.length)throw Error(GROUP_CHAT_ONLY);
           if (task.operation === 'recent' || task.operation === 'attach') {
-            await this.manageDesktopHandoff(task,selected,endpoints,abort.signal);
-            continue;
+            await this.manageDesktopHandoff(task,lease?.worker??selected,endpoints,abort.signal);
+            return;
           }
           if(task.operation==='model') {
-            await this.manageModel(task,selected,endpoints,abort.signal);
-            continue;
+            await this.manageModel(task,lease?.worker??selected,endpoints,abort.signal);
+            return;
           }
           if (task.operation === 'switch_session' || task.operation === 'rename_session') {
-            await this.manageConversation(task,selected,endpoints,abort.signal);
-            continue;
+            await this.manageConversation(task,lease?.worker??selected,endpoints,abort.signal);
+            return;
           }
           if (newSession && (task.source !== 'qq' || task.route.kind !== 'private')) throw new Error('新建会话仅支持 QQ 私聊');
           // Resolve once, before the first await: edits apply only to later tasks.
@@ -457,7 +521,7 @@ export class Coordinator {
             }
           }
           if (task.source === 'local' && !selected) throw new Error('本地联调会话已解除选择，请重新选择后再测试');
-          const base = selected ?? await this.desktop.resolveWindow(endpoints, session?.binding, {signal:abort.signal});
+          const base = lease?.worker ?? selected ?? await this.desktop.resolveWindow(endpoints, session?.binding, {signal:abort.signal});
           abort.signal.throwIfAborted();
           let project = task.project;
           if (task.operation === 'project_session') {
@@ -492,6 +556,7 @@ export class Coordinator {
           this.store.setSubmittedPrompt(task.id,prompt);
           active.desktopStarted=true;
           const result = await this.desktop.runConversation(base,newSession ? undefined : task.source === 'qq' ? session?.binding : selected,task.source === 'qq' ? sessionLabel(task.route) : '本地联调',prompt,{
+            onSubmitAttempt:()=>{active.submissionAttempted=true;},
             signal:abort.signal,
             groupChatOnly,
             generation:native === 'compact' ? undefined : generation,
@@ -519,7 +584,7 @@ export class Coordinator {
               active.binding={...binding}; active.ready();
             },
             onState: (state: string) => {
-              if (this.active?.cancelRequested) return;
+              if (active.cancelRequested) return;
               if(task.source==='qq') {
                 if(state==='waiting')this.typing.end(task.id);
                 else if(state==='running')this.typing.begin(task.id,task.route);
@@ -530,14 +595,15 @@ export class Coordinator {
               } else if (state === 'running') this.store.update(task.id,'running');
             },
           });
-          if (this.active?.cancelRequested || this.store.get(task.id)?.status === 'cancelled') continue;
+          active.result=result;
+          if (active.cancelRequested || this.store.get(task.id)?.status === 'cancelled') return;
           if((result.question||result.approval) && active.binding && task.source==='qq'){
             const saved=result.question?this.store.watchQuestion(task,active.binding,result.question.turn,result.question.prompt,result.question.question):undefined;
             const approvals=result.approval?this.store.watchApprovals(task,active.binding,result.approval.turn,result.approval.prompt,result.approval.approvals):[];
             const run=this.store.questionRuns().find(run=>run.task.id===task.id)!;
             if(saved)try{await this.questions.notify(saved,run);}catch(error){this.recordError(error);}
             for(const approval of approvals)try{await this.questions.notifyApproval(approval,run);}catch(error){this.recordError(error);}
-            continue;
+            return;
           }
           if (newSession && result.status === 'completed' && !active.binding) throw new Error('未能确认新会话 UUID，保留原绑定，请在桌面核对');
           if (newSession) {
@@ -545,7 +611,7 @@ export class Coordinator {
             if (requestedName && result.status === 'completed' && active.binding) {
               active.desktopStarted = false; // Initialization finished. Cancelling a title edit must not stop a model run.
               await this.nameNewConversation(task, active.binding, requestedName, abort.signal);
-              continue;
+              return;
             }
             const state = active.binding ? project ? `已在项目「${active.binding.project?.name ?? project.name}」创建并绑定新的 Antigravity 对话。`
               : '已创建并绑定新的 Antigravity 对话，旧对话已保留，人设选择不变。' : '尚未确认新会话，原绑定未更改。';
@@ -554,7 +620,7 @@ export class Coordinator {
             const notice = requestedName && active.binding ? text + '\n指定名称尚未设置。可发送 /show 查看编号后使用 /rename 命名。' : text;
             this.store.update(task.id,result.status,notice,result.error);
             await this.deliver(task,notice);
-            continue;
+            return;
           }
           let images: DesktopImage[]=[];
           let resultFiles:TaskFile[]=[];
@@ -567,26 +633,26 @@ export class Coordinator {
             try {resultFiles=await this.options.files.collectOutputs(task.id,{signal:abort.signal});this.store.setResultFiles(task.id,resultFiles);}
             catch(error){imageError=[imageError,'文件回传失败：'+errorText(error)].filter(Boolean).join('\n');}
           }
-          if(this.active?.cancelRequested || this.store.get(task.id)?.status==='cancelled')continue;
+          if(active.cancelRequested || this.store.get(task.id)?.status==='cancelled')return;
           this.store.update(task.id,result.status,result.text,imageError || result.error);
           if(task.source==='qq' && result.status==='completed' && result.followup && active.binding && native!=='compact') {
             try {this.store.watchReplies(task,active.binding,result.followup);}
             catch(error) {this.recordError(error);}
           }
           if (task.source === 'qq') {
-            const text = result.status === 'completed' ? [result.text,imageError].filter(Boolean).join('\n\n') : `任务 ${task.id.slice(0,8)}：${result.status === 'waiting' ? '等待确认' : result.status === 'uncertain' ? '执行状态待核对，已暂停队列' : '执行失败'}\n${result.error || ''}`;
+            const text = result.status === 'completed' ? [result.text,imageError].filter(Boolean).join('\n\n') : `任务 ${task.id.slice(0,8)}：${result.status === 'waiting' ? '等待确认' : result.status === 'uncertain' ? this.options.windowPool?'执行状态待核对，已暂停当前 QQ 会话':'执行状态待核对，已暂停队列' : '执行失败'}\n${result.error || ''}`;
             await this.deliver(task,text,images,result.status === 'completed' ? (result.desktopText ? 'desktop' : 'markdown') : undefined,resultFiles);
           }
         } catch (error) {
           const status = this.store.get(task.id)?.status;
-          if (!this.active?.cancelRequested && status !== 'cancelled') {
+          if (!active.cancelRequested && status !== 'cancelled') {
             if (task.operation === 'switch_session' || task.operation === 'rename_session' || task.operation === 'model' || task.operation === 'recent' || task.operation === 'attach') {
               if (status === 'completed') this.recordError(error);
               else {
                 this.store.update(task.id,'failed',undefined,errorText(error));
                 await this.notice(task.route,`${task.operation === 'recent' ? '读取桌面对话' : task.operation === 'attach' ? '接管对话' : task.operation === 'model'?'模型设置':task.operation === 'rename_session' ? '重命名' : '切换'}失败：${errorText(error)}`);
               }
-              continue;
+              return;
             }
             // A thrown error may have happened after the UI accepted the prompt. Never retry implicitly.
             this.store.update(task.id,active.desktopStarted?'uncertain':'failed',undefined,errorText(error));
@@ -594,9 +660,7 @@ export class Coordinator {
               ? `任务 ${task.id.slice(0,8)} 中断，状态待核对。请查看桌面和本地管理页面，系统不会自动重发。`
               : `任务 ${task.id.slice(0,8)} 未提交给 Antigravity：${errorText(error)}`);
           }
-        } finally { this.typing.end(task.id);active.finish(); if (active.cancelling) await active.cancelling; this.active = undefined; }
-      }
-    } finally { this.pumping = false; }
+        } finally { this.typing.end(task.id);active.finish(); if (active.cancelling) await active.cancelling; this.running.delete(task.id); }
   }
   private async finishQuestionRun(run:QuestionRun,snapshot:QuestionRunSnapshot):Promise<void>{
     const task=this.store.get(run.task.id);
@@ -634,7 +698,7 @@ export class Coordinator {
     }
     await this.deliver(task, text);
   }
-  private async manageDesktopHandoff(task: Task, selected: DesktopBinding | undefined, endpoints: string[], signal: AbortSignal): Promise<void> {
+  private async manageDesktopHandoff(task: Task, selected: Locator | undefined, endpoints: string[], signal: AbortSignal): Promise<void> {
     if (task.source !== 'qq' || task.route.kind !== 'private') throw new Error('仅私聊支持接管桌面对话');
     const previous = this.store.getSession(task.session_key)?.binding;
     const base = selected ?? await this.desktop.resolveWindow(endpoints,task.attach_binding ?? previous,{signal});
@@ -663,7 +727,7 @@ export class Coordinator {
       `已接管并切换到对话 ${number}：${conversationTitle(binding)}${binding.project ? `【项目：${binding.project.name}】` : ''}\n已加入此私聊的 /show 列表。接下来的消息会继续这段对话。`);
     await this.deliver(task,text);
   }
-  private async manageConversation(task: Task, selected: DesktopBinding | undefined, endpoints: string[], signal: AbortSignal): Promise<void> {
+  private async manageConversation(task: Task, selected: Locator | undefined, endpoints: string[], signal: AbortSignal): Promise<void> {
     if (task.source !== 'qq' || task.route.kind !== 'private') throw new Error('仅私聊支持管理对话');
     const rename = task.operation === 'rename_session' ? renameSessionArgs(task.prompt) : undefined;
     const number = task.operation === 'switch_session' ? switchSessionNumber(task.prompt) : rename?.number;
@@ -695,7 +759,7 @@ export class Coordinator {
     this.store.completeSessionSwitch(task,target.number,binding,previous,text);
     await this.deliver(task,text);
   }
-  private async manageModel(task:Task,selected:DesktopBinding|undefined,endpoints:string[],signal:AbortSignal):Promise<void> {
+  private async manageModel(task:Task,selected:Locator|undefined,endpoints:string[],signal:AbortSignal):Promise<void> {
     const args=modelCommand(task.prompt);
     if(task.source!=='qq'||task.route.kind!=='private'||!args)throw new Error(MODEL_USAGE);
     const session=this.store.getSession(task.session_key);
@@ -737,8 +801,8 @@ export class Coordinator {
     const task = this.store.get(id); if (!task) throw new Error('任务不存在');
     if (!['queued','running','waiting','uncertain'].includes(task.status)) throw new Error('任务已结束');
     this.typing.end(id);
-    if (this.active?.task.id === id) {
-      const active=this.active;
+    if (this.running.has(id)) {
+      const active=this.running.get(id)!;
       if(active.cancelling) return active.cancelling;
       active.cancelRequested=true;
       active.cancelling=(async()=>{
@@ -747,7 +811,8 @@ export class Coordinator {
           // Let in-flight attachment/submit observation settle before inspecting Stop.
           // A ready binding alone does not mean a pending upload has reached the DOM.
           await active.settled;
-          if(!active.desktopStarted){
+          if(!active.desktopStarted||active.submissionAttempted===false){
+            if(active.result?.status==='uncertain'){this.store.update(id,'uncertain',undefined,'任务在发送前中断，草稿或附件仍需核对；未停止原有对话任务。');return;}
             this.store.update(id,'cancelled',undefined,task.operation === 'new_session' && active.binding ? '新对话已创建并绑定，命名已停止，请发送 /show 核对标题' : task.operation === 'rename_session' ? '已停止重命名任务，可发送 /show 核对桌面标题' : '用户已在桌面提交前停止');return;
           }
           if (!active.binding) throw new Error('新会话 ID 尚未确认，请在桌面核对是否已有消息提交');
@@ -762,12 +827,13 @@ export class Coordinator {
       await active.cancelling;
       return;
     }
-    if(await this.questions.cancel(id)){if(!this.active)void this.pump();return;}
+    if(await this.questions.cancel(id)){void this.pump();return;}
     this.store.update(id,'cancelled',undefined,'用户停止或已人工核对');
-    if (!this.active) void this.pump();
+    void this.pump();
   }
   async shutdown(): Promise<void> {
-    this.stopping = true; this.active?.abort.abort();
+    this.stopping = true; for(const active of this.running.values())active.abort.abort();
+    await this.options.windowPool?.close?.();
     await this.admin.close();
     this.receipts.close();
     await this.typing.close();
@@ -776,7 +842,7 @@ export class Coordinator {
     if(this.questionTimer){clearInterval(this.questionTimer);this.questionTimer=undefined;}
     await this.replyPoll;
     await this.questions.close();
-    const start=Date.now(); while (this.pumping && Date.now()-start<5000) await new Promise(r=>setTimeout(r,50));
+    const start=Date.now(); while ((this.pumping||this.jobs.size) && Date.now()-start<5000) await new Promise(r=>setTimeout(r,50));
   }
   private async notice(route: Route, text: string) {
     if (this.qqLoginMaintenance) return;
