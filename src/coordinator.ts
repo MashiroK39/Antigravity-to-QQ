@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { groupReplyPolicy, type Config } from './config.js';
-import { Store, messageKey, sessionKey, newSessionArgs, switchSessionNumber, renameSessionArgs, type Task } from './store.js';
-import { OneBotServer } from './onebot.js';
+import { Store, messageKey, taskMessageId, sessionKey, newSessionArgs, switchSessionNumber, renameSessionArgs, type Task } from './store.js';
+import { OneBotServer, type SendOptions } from './onebot.js';
 import { DesktopBridge, MissingConversationError } from './desktop.js';
 import { nativeCommand } from './native-commands.js';
 import { packFormattedReply, packReply, type ReplyMessage } from './reply-math.js';
-import { splitReplyText } from './reply-split.js';
+import { DEFAULT_REPLY_TEXT_LIMIT, splitReplyText } from './reply-split.js';
 import { projectNumber, validProject } from './projects.js';
 import { QuestionRelay } from './question-relay.js';
 import type { QuestionRun } from './store.js';
@@ -24,7 +24,7 @@ import type { TaskWindowPool, WindowLease } from './desktop-pool.js';
 import type {Locator} from './desktop.js';
 type TaskMedia = Pick<MediaStore,'cacheIncoming'|'createOutputDirectory'|'collectOutputs'> & Partial<Pick<MediaStore,'readStoredImage'>>;
 
-export function splitText(text: string, max = 1400): string[] {
+export function splitText(text: string, max = DEFAULT_REPLY_TEXT_LIMIT): string[] {
   return text ? splitReplyText(text,max) : ['（本轮没有文本回复）'];
 }
 export function desktopPrompt(task: Task, outputDirectory?: string, quote?: QuotedMessage, files:TaskFile[]=[], filesDirectory?:string): string {
@@ -90,7 +90,7 @@ export class Coordinator {
       available:()=>config.enabled&&!this.qqLoginMaintenance&&!this.stopping&&!this.adminMaintenance,
       resolveBase:this.options.windowPool?(binding=>this.resolveDesktopWindow(binding)):undefined,
       authorized:route=>this.authorized(route),now:options.now,
-      send:async(route,text)=>{for(const part of splitText(text))await qq.send(route,part);},
+      send:async(route,text,task)=>{for(const part of splitText(text))await qq.send(route,part,this.replyOptions(route,task));},
       finish:(run,snapshot)=>this.finishQuestionRun(run,snapshot),error:error=>this.recordError(error),
       activity:(task,active)=>active?this.typing.begin(task.id,task.route):this.typing.end(task.id),
     });
@@ -195,7 +195,7 @@ export class Coordinator {
         for(let index=0;index<deliveries.length;index++) {
           const delivery=deliveries[index];
           try {
-            this.store.deliveryDone(delivery.id,await this.sendReply(watch.task.route,parts[index]));
+            this.store.deliveryDone(delivery.id,await this.sendReply(watch.task,parts[index]));
             this.store.recordGroupReply(watch.task.route,this.options.now?.()??Date.now());
           } catch(error) {
             this.store.deliveryFailed(delivery.id,errorText(error));
@@ -591,7 +591,7 @@ export class Coordinator {
               }
               if (state === 'waiting' && !notifiedWaiting) {
                 notifiedWaiting = true; this.store.update(task.id,'waiting');
-                if (task.source === 'qq') void this.notice(task.route,'Antigravity 正在等待你确认，请在桌面处理；桥接会继续观察本轮。');
+                if (task.source === 'qq') void this.notice(task.route,'Antigravity 正在等待你确认，请在桌面处理；桥接会继续观察本轮。',task);
               } else if (state === 'running') this.store.update(task.id,'running');
             },
           });
@@ -650,7 +650,7 @@ export class Coordinator {
               if (status === 'completed') this.recordError(error);
               else {
                 this.store.update(task.id,'failed',undefined,errorText(error));
-                await this.notice(task.route,`${task.operation === 'recent' ? '读取桌面对话' : task.operation === 'attach' ? '接管对话' : task.operation === 'model'?'模型设置':task.operation === 'rename_session' ? '重命名' : '切换'}失败：${errorText(error)}`);
+                await this.notice(task.route,`${task.operation === 'recent' ? '读取桌面对话' : task.operation === 'attach' ? '接管对话' : task.operation === 'model'?'模型设置':task.operation === 'rename_session' ? '重命名' : '切换'}失败：${errorText(error)}`,task);
               }
               return;
             }
@@ -658,7 +658,7 @@ export class Coordinator {
             this.store.update(task.id,active.desktopStarted?'uncertain':'failed',undefined,errorText(error));
             if (task.source === 'qq') await this.notice(task.route,active.desktopStarted
               ? `任务 ${task.id.slice(0,8)} 中断，状态待核对。请查看桌面和本地管理页面，系统不会自动重发。`
-              : `任务 ${task.id.slice(0,8)} 未提交给 Antigravity：${errorText(error)}`);
+              : `任务 ${task.id.slice(0,8)} 未提交给 Antigravity：${errorText(error)}`,task);
           }
         } finally { this.typing.end(task.id);active.finish(); if (active.cancelling) await active.cancelling; this.running.delete(task.id); }
   }
@@ -844,13 +844,19 @@ export class Coordinator {
     await this.questions.close();
     const start=Date.now(); while ((this.pumping||this.jobs.size) && Date.now()-start<5000) await new Promise(r=>setTimeout(r,50));
   }
-  private async notice(route: Route, text: string) {
-    if (this.qqLoginMaintenance) return;
-    try { await this.qq.send(route,text); } catch(e) { this.recordError(e); }
+  private replyOptions(route: Route, task?: Task): SendOptions | undefined {
+    if (route.kind !== 'group') return undefined;
+    const id = task ? taskMessageId(task) : 'messageId' in route ? route.messageId : undefined;
+    return typeof id === 'string' && /^-?[1-9]\d{0,19}$/.test(id) ? {quoteMessageId:id} : undefined;
   }
-  private sendReply(route: Route, part: ReplyMessage) {
+  private async notice(route: Route, text: string, task?: Task) {
+    if (this.qqLoginMaintenance) return;
+    try { await this.qq.send(route,text,this.replyOptions(route,task)); } catch(e) { this.recordError(e); }
+  }
+  private sendReply(task: Task, part: ReplyMessage) {
+    const route = task.route, options = this.replyOptions(route,task);
     return part.segments.some(segment => 'png' in segment)
-      ? this.qq.sendFormulaMessage(route, part.segments) : this.qq.send(route, part.text);
+      ? this.qq.sendFormulaMessage(route, part.segments,options) : this.qq.send(route, part.text,options);
   }
   private async deliver(task: Task, text: string, images: DesktopImage[] = [], format?: 'desktop' | 'markdown', files:TaskFile[]=[]) {
     this.delivering.add(task.id);
@@ -866,7 +872,7 @@ export class Coordinator {
       const part=parts[i];
       const delivery=this.store.beginDelivery(task.id,i,part.text); if(!delivery) continue;
       try {
-        this.store.deliveryDone(delivery,await this.sendReply(task.route,part));
+        this.store.deliveryDone(delivery,await this.sendReply(task,part));
         if (i === 0) this.store.recordGroupReply(task.route,this.options.now?.() ?? Date.now());
       }
       catch(e) { this.store.deliveryFailed(delivery,errorText(e)); this.recordError(e); return false; }
@@ -875,7 +881,7 @@ export class Coordinator {
       const delivery=this.store.beginImageDelivery(task.id,parts.length+i,images[i]);if(!delivery)continue;
       try {
         await this.options.media?.readStoredImage?.(images[i]);
-        this.store.deliveryDone(delivery,await this.qq.sendImage(task.route,images[i].path));
+        this.store.deliveryDone(delivery,await this.qq.sendImage(task.route,images[i].path,this.replyOptions(task.route,task)));
         if(!parts.length&&i===0)this.store.recordGroupReply(task.route,this.options.now?.()??Date.now());
       } catch(error) {this.store.deliveryFailed(delivery,errorText(error));this.recordError(error);return false;}
     }

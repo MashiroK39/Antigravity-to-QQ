@@ -31,5 +31,26 @@ export function createNavigation(context) {
     activateFeature(featurePanels.some(panel => panel.id === savedFeature) ? savedFeature : 'task-history', false);
     for (const button of featureButtons)
         button.addEventListener('click', () => activateFeature(button.dataset.panel));
-    return {};
+    const themeToggle = document.getElementById('theme-toggle');
+    if (themeToggle) {
+        let theme = 'light';
+        try {
+            if (localStorage.getItem('agyQQTheme') === 'dark')
+                theme = 'dark';
+        }
+        catch { }
+        const applyTheme = (next, remember = true) => {
+            theme = next === 'dark' ? 'dark' : 'light';
+            document.documentElement.dataset.theme = theme;
+            themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+            if (remember)
+                try {
+                    localStorage.setItem('agyQQTheme', theme);
+                }
+                catch { }
+        };
+        applyTheme(theme, false);
+        themeToggle.addEventListener('click', () => applyTheme(theme === 'dark' ? 'light' : 'dark'));
+    }
+    return { activateFeature };
 }

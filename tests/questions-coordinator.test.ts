@@ -10,7 +10,7 @@ import { Store } from '../src/store.js';
 import type { ReplySegment } from '../src/reply-math.js';
 import type { Config } from '../src/config.js';
 import type { DesktopBridge, RunOptions } from '../src/desktop.js';
-import type { OneBotServer } from '../src/onebot.js';
+import type { OneBotServer, SendOptions } from '../src/onebot.js';
 import type { DesktopQuestion, QuestionRunSnapshot, QuestionSubmission } from '../src/desktop-questions.js';
 import type { DesktopBinding, IncomingMessage, Route } from '../src/types.js';
 
@@ -19,10 +19,10 @@ const question:DesktopQuestion={trajectoryId:'eeeeeeee-1111-2222-3333-ffffffffff
 const msg=(id:string,text:string,extra:Partial<IncomingMessage>={}):IncomingMessage=>({selfId:'12345',kind:'private',userId:'67890',messageId:id,text,segments:[],...extra});
 async function until(test:()=>boolean){const end=Date.now()+1500;while(!test()){if(Date.now()>end)assert.fail('Timed out');await delay(2);}}
 class QQ extends EventEmitter {
-  calls:Array<{route:Route;text:string}>=[];
-  mixed:Array<{route:Route;segments:ReplySegment[]}>=[];
-  async sendFormulaMessage(route:Route,segments:ReplySegment[]){this.mixed.push({route,segments});return 'mixed-'+this.mixed.length;}
-  async send(route:Route,text:string){this.calls.push({route,text});return 'sent-'+this.calls.length;}
+  calls:Array<{route:Route;text:string;options?:SendOptions}>=[];
+  mixed:Array<{route:Route;segments:ReplySegment[];options?:SendOptions}>=[];
+  async sendFormulaMessage(route:Route,segments:ReplySegment[],options?:SendOptions){this.mixed.push({route,segments,options});return 'mixed-'+this.mixed.length;}
+  async send(route:Route,text:string,options?:SendOptions){this.calls.push({route,text,options});return 'sent-'+this.calls.length;}
 }
 class Desktop {
   submissions=0;calls=0;stops=0;prompt='';
@@ -77,6 +77,21 @@ test('a resumed answer and a later formula are delivered to the same QQ chat exa
   const [before,image,after]=f.qq.mixed[0].segments;
   assert.deepEqual(before,{text:'稍后 '});assert.ok('png' in image);assert.deepEqual(after,{text:' 完成'});
   assert.ok(f.store.list()[0].result?.endsWith(late));
+});
+
+test('group questions and later public responses keep the original quote after answering', async t => {
+  const f=fixture();t.after(()=>f.close());
+  const group={kind:'group' as const,groupId:'55555',mentioned:true};
+  await f.start({...group,messageId:'301'});
+  assert.equal(f.qq.calls.find(c=>c.text.includes('Antigravity 提问'))?.options?.quoteMessageId,'301');
+  await f.coordinator.receive(msg('302','/question',group));
+  assert.equal(f.qq.calls.at(-1)?.options?.quoteMessageId,'302');
+  await f.coordinator.receive(msg('303','/answer 2',group));
+  f.desktop.complete();await f.coordinator.flushReplies();f.advance();await f.coordinator.flushReplies();
+  assert.equal(f.qq.calls.find(c=>c.text.includes('已根据你的答案继续完成。'))?.options?.quoteMessageId,'301');
+  f.desktop.snapshot.replies.push({id:'5:later',text:'补充说明',done:true});
+  await f.coordinator.flushReplies();f.advance();await f.coordinator.flushReplies();
+  assert.equal(f.qq.calls.find(c=>c.text==='补充说明')?.options?.quoteMessageId,'301');
 });
 
 test('multiple questions collect answers by stable indexes and submit only once after all questions are answered',async t=>{

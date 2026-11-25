@@ -28,8 +28,19 @@ export function createDashboard() {
             return;
         state.current = next;
         const c = state.current.config;
-        $('status').replaceChildren(uiElem('span', c.enabled ? '桥接已启用' : '桥接已暂停', 'pill ' + (c.enabled ? 'good' : '')), uiElem('span', state.current.qq.connectionCount ? 'QQ 已连接' : 'QQ 未连接', 'pill ' + (state.current.qq.connectionCount ? 'good' : 'bad')), uiElem('span', '待核对任务 {count}', 'pill', { count: state.current.bridge.blockers.length }));
-        if(state.current.bridge.parallelLimit>1)$('status').append(uiElem('span','运行任务 {count} / {limit}','pill',{count:(state.current.bridge.runningTaskIds??state.current.bridge.activeTaskIds)?.length??0,limit:state.current.bridge.parallelLimit}));
+        const statusEl = $('status');
+        const pill = (text, cls, panel, values) => {
+            const node = uiElem('span', text, cls, values);
+            node.dataset.jump = panel;
+            return node;
+        };
+        statusEl.replaceChildren(
+            pill(c.enabled ? '桥接已启用' : '桥接已暂停', 'pill ' + (c.enabled ? 'good' : ''), 'desktop-control'),
+            pill(state.current.qq.connectionCount ? 'QQ 已连接' : 'QQ 未连接', 'pill ' + (state.current.qq.connectionCount ? 'good' : 'bad'), 'qq-login'),
+            pill('待核对任务 {count}', 'pill', 'task-history', { count: state.current.bridge.blockers.length })
+        );
+        if (state.current.bridge.parallelLimit > 1)
+            statusEl.append(pill('运行任务 {count} / {limit}', 'pill', 'task-history', { count: (state.current.bridge.runningTaskIds ?? state.current.bridge.activeTaskIds)?.length ?? 0, limit: state.current.bridge.parallelLimit }));
         context.qq.sync();
         context.media.syncMediaRetention();
         if (!initialized) {
@@ -61,6 +72,11 @@ export function createDashboard() {
     }
     context.globallyUnfinished = globallyUnfinished;
     context.navigation = createNavigation(context);
+    $('status').addEventListener('click', event => {
+        const target = event.target.closest?.('[data-jump]');
+        if (target?.dataset.jump)
+            context.navigation.activateFeature(target.dataset.jump);
+    });
     context.backup = createBackup(context);
     context.groups = createGroupSettings(context);
     context.personas = createPersonas(context);

@@ -1,7 +1,7 @@
 import type { Nodes } from 'mdast';
 import { parseReplyMarkdown, qqMarkdownPieces } from './qq-markdown.js';
 import { readReplyTables, type ReplyTable } from './reply-table.js';
-import { splitReplyText } from './reply-split.js';
+import { DEFAULT_REPLY_TEXT_LIMIT, splitReplyText } from './reply-split.js';
 import { readHtmlTables } from './html-table.js';
 import { expandReplyDisclosures } from './reply-disclosures.js';
 
@@ -165,7 +165,7 @@ export async function formatReply(text: string, desktopText = false, literals?:S
 }
 
 /** Keep an image at its position in the reply, even when QQ needs several messages. */
-export function packReply(segments: ReplySegment[], maxText = 1400, literals?:ReadonlySet<string>): ReplyMessage[] {
+export function packReply(segments: ReplySegment[], maxText = DEFAULT_REPLY_TEXT_LIMIT, literals?:ReadonlySet<string>): ReplyMessage[] {
   const groups: ReplySegment[][] = [];
   let group: ReplySegment[] = [], length = 0, images = 0;
   const flush = () => {
@@ -196,7 +196,7 @@ export function packReply(segments: ReplySegment[], maxText = 1400, literals?:Re
   });
 }
 
-export async function packFormattedReply(text:string, desktopText = false, maxText = 1400) {
+export async function packFormattedReply(text:string, desktopText = false, maxText = DEFAULT_REPLY_TEXT_LIMIT) {
   const literals = new Set<string>();
   const segments = await formatReply(text,desktopText,literals);
   return packReply(segments,maxText,literals);

@@ -173,14 +173,14 @@ test('disclosures and checklist states inside table cells stay in the table imag
 
 test('long QQ replies move complete URLs, standalone commands and inline commands across message boundaries', async () => {
   const url = 'https://example.invalid/file_(v2)?a=1&b=2#here';
-  const prefix = '甲'.repeat(1392);
+  const prefix = '甲'.repeat(2992);
   const cmd = 'tool-name build --input "two words"';
   for (const source of [prefix+'\n下载 '+url, prefix+'。下载（'+url+'）。',
     prefix+'\n'+cmd+'\n下一步', prefix+'中间 `'+cmd+'` 然后继续',prefix+'执行 '+cmd+'。']) {
     const parts = (await packFormattedReply(source)).map(p=>p.text.replace(/^\(\d+\/\d+\)\n/,''));
     assert.equal(parts.join(''),source.replaceAll('`',''));
     assert.ok(parts.some(p=>p.includes(source.includes(url)?url:cmd)));
-    assert.ok(parts.every(p=>Array.from(p).length<=1400));
+    assert.ok(parts.every(p=>Array.from(p).length<=3000));
   }
   assert.deepEqual(splitReplyText('甲乙。丙丁戊己',5),['甲乙。','丙丁戊己']);
   assert.deepEqual(splitReplyText('第一段\n\n第二段\n第三段',10),['第一段\n\n','第二段\n第三段']);
@@ -188,7 +188,7 @@ test('long QQ replies move complete URLs, standalone commands and inline command
   const huge = 'https://test.invalid/'+'x'.repeat(3000);
   const split = splitReplyText(huge);
   assert.equal(split.join(''),huge);
-  assert.ok(split.every(p=>p.length>0 && p.length<=1400));
+  assert.ok(split.every(p=>p.length>0 && p.length<=3000));
   const png = Buffer.from('test');
   const media = packReply([{text:prefix},{png,source:'pic'},{text:url}]);
   assert.equal(media.length,2);

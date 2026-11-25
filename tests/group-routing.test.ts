@@ -6,7 +6,8 @@ import test from 'node:test';
 import type { Config } from '../src/config.js';
 import { Coordinator } from '../src/coordinator.js';
 import type { DesktopBridge } from '../src/desktop.js';
-import type { OneBotServer } from '../src/onebot.js';
+import type { OneBotServer, SendOptions } from '../src/onebot.js';
+import type { ReplySegment } from '../src/reply-math.js';
 import { Store, sessionKey } from '../src/store.js';
 import type { DesktopBinding, DesktopResult, IncomingMessage, Route } from '../src/types.js';
 
@@ -28,9 +29,11 @@ class FakeDesktop {
   async stop(binding: DesktopBinding) { this.stops.push(binding); }
 }
 class FakeQQ extends EventEmitter {
-  calls: { route: Route; text: string }[] = [];
+  calls: { route: Route; text: string; options?: SendOptions }[] = [];
+  mixed: { route: Route; segments: ReplySegment[]; options?: SendOptions }[] = [];
   handler: (route: Route, text: string) => Promise<string> = async () => 'sent';
-  async send(route: Route, text: string) { this.calls.push({ route, text }); return this.handler(route, text); }
+  async send(route: Route, text: string, options?: SendOptions) { this.calls.push({ route, text,...(options?{options}:{}) }); return this.handler(route, text); }
+  async sendFormulaMessage(route: Route, segments: ReplySegment[], options?: SendOptions) { this.mixed.push({route,segments,options});return 'mixed'; }
 }
 function incoming(id: string, overrides: Partial<IncomingMessage> = {}): IncomingMessage {
   return { selfId: '12345', kind: 'group', groupId: '55555', userId: '99999', messageId: id, text: `message ${id}`, segments: [], ...overrides };
@@ -62,6 +65,34 @@ function fixture() {
     async close() { await coordinator.shutdown(); store.close(); },
   };
 }
+
+test('queued group members and split replies quote their own initiating message, while private replies stay unchanged', async t => {
+  const f=fixture();t.after(()=>f.close());const hold=deferred<DesktopResult>();
+  f.desktop.handler=async call=>call.prompt.includes('first question')?hold.promise:completed('second answer');
+  await f.coordinator.receive(incoming('-101',{mentioned:true,text:'first question'}));
+  await until(()=>f.desktop.calls.length===1);
+  await f.coordinator.receive(incoming('102',{mentioned:true,userId:'88888',text:'second question'}));
+  await f.coordinator.receive(incoming('103',{kind:'private',groupId:undefined,userId:'67890',text:'private question'}));
+  hold.resolve(completed('first answer '.repeat(280)));await f.idle();
+  const first=f.qq.calls.filter(call=>call.route.kind==='group'&&call.route.userId==='99999');
+  assert.ok(first.length>1);assert.ok(first.every(call=>call.options?.quoteMessageId==='-101'));
+  const second=f.qq.calls.filter(call=>call.route.kind==='group'&&call.route.userId==='88888');
+  assert.equal(second.length,1);assert.equal(second[0].options?.quoteMessageId,'102');
+  assert.ok(f.qq.calls.some(call=>call.route.kind==='private'));
+  assert.ok(f.qq.calls.filter(call=>call.route.kind==='private').every(call=>!call.options?.quoteMessageId));
+});
+
+test('rendered group code images and task failures quote the triggering message', async t => {
+  const f=fixture();t.after(()=>f.close());
+  f.desktop.handler=async()=>completed('示例：\n```python\nprint("hello")\n```\n结束');
+  await f.coordinator.receive(incoming('201',{mentioned:true}));await f.idle();
+  assert.equal(f.qq.mixed.length,1);assert.equal(f.qq.mixed[0].options?.quoteMessageId,'201');
+  assert.ok(f.qq.mixed[0].segments.some(segment=>'png' in segment));
+  f.desktop.handler=async()=>{throw new Error('simulated desktop interruption');};
+  await f.coordinator.receive(incoming('202',{mentioned:true}));await f.idle();
+  assert.equal(f.qq.calls.at(-1)?.options?.quoteMessageId,'202');
+  assert.match(f.qq.calls.at(-1)!.text,/待核对|未提交/);
+});
 
 test('allowed groups accept any member while private chats still require the user allowlist', async t => {
   const f = fixture(); t.after(() => f.close());

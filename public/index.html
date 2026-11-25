@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,262 +7,645 @@
 <link rel="stylesheet" href="/css/dashboard.css">
 </head>
 <body>
+<div class="ambient-bg" aria-hidden="true"></div>
 <header class="app-header">
-<div class="brand-line">
-<h1>Antigravity ↔ QQ</h1>
-<span class="local-badge">本机管理</span>
-<div class="language-switch">
-<label for="ui-language">界面语言</label>
-<select id="ui-language" aria-label="界面语言">
-<option value="zh-CN">简体中文</option>
-<option value="en">English</option>
-</select>
-</div>
-</div>
-<p class="muted">每个 QQ 私聊、每个群保留独立对话。选择功能入口，管理连接、回复和任务记录。</p>
-<div class="status" id="status"></div>
+  <div class="header-inner">
+    <div class="brand-line">
+      <div class="brand-identity">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="7" width="7" height="10" rx="2"/>
+            <rect x="14" y="7" width="7" height="10" rx="2"/>
+            <path d="M10 10.5h4M14 13.5h-4"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1>Antigravity ↔ QQ</h1>
+            <span class="local-badge">本机管理</span>
+          </div>
+          <p class="muted header-subtitle">每个 QQ 私聊、每个群保留独立对话。选择功能入口，管理连接、回复和任务记录。</p>
+        </div>
+      </div>
+      <div class="header-tools">
+        <button type="button" id="theme-toggle" class="icon-btn" aria-label="切换明暗主题" title="切换明暗主题" aria-pressed="false">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+        <div class="language-switch">
+          <label for="ui-language">界面语言</label>
+          <select id="ui-language" aria-label="界面语言">
+            <option value="zh-CN">简体中文</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
 </header>
+
 <div id="notice" role="status"></div>
+
 <div class="app-shell">
-<aside class="sidebar">
-<p class="nav-heading">功能导航</p>
-<nav class="feature-nav" id="feature-nav" aria-label="功能导航">
-<button type="button" class="nav-button active" data-panel="task-history" aria-controls="task-history" aria-current="page">任务记录</button>
-<button type="button" class="nav-button" data-panel="qq-login" aria-controls="qq-login">QQ 登录</button>
-<button type="button" class="nav-button" data-panel="desktop-control" aria-controls="desktop-control">桌面与桥接</button>
-<button type="button" class="nav-button" data-panel="access-settings" aria-controls="access-settings">访问与连接</button>
-<button type="button" class="nav-button" data-panel="behavior-settings" aria-controls="behavior-settings">人设管理</button>
-<button type="button" class="nav-button" data-panel="group-settings" aria-controls="group-settings">群回复策略</button>
-<button type="button" class="nav-button" data-panel="generation-settings" aria-controls="generation-settings">模型与思考</button>
-<button type="button" class="nav-button" data-panel="message-notifications" aria-controls="message-notifications">消息提示</button>
-<button type="button" class="nav-button" data-panel="qq-sessions" aria-controls="qq-sessions">独立 QQ 会话</button>
-<button type="button" class="nav-button" data-panel="media-cache" aria-controls="media-cache">图片缓存</button>
-<button type="button" class="nav-button" data-panel="data-backup" aria-controls="data-backup">数据备份</button>
-<button type="button" class="nav-button" data-panel="local-test" aria-controls="local-test">本地联调</button>
-</nav>
-</aside>
-<main id="feature-content">
-<section class="card" id="qq-login" data-feature aria-labelledby="heading-qq-login" hidden>
-<h2 id="heading-qq-login">QQ 登录</h2>
-<p class="muted">使用接收消息的 QQ 账号扫码。已连接时无需再次扫码；回复范围由“访问与连接”中的白名单和群策略控制。</p>
-<img id="qr" alt="QQ 登录二维码" width="240" height="240" style="display:none;background:white;border-radius:8px">
-<p id="qr-state" class="muted">点击“显示二维码”加载。</p>
-<button id="show-qr" class="secondary">显示二维码</button>
-<button id="refresh-qr" class="secondary">刷新失效二维码</button>
-<button id="logout-qq" class="danger" disabled aria-describedby="qq-logout-help">退出 QQ 登录</button>
-<p id="qq-logout-help" class="muted">退出后需重新扫码登录；有未完成任务时请先处理。退出操作会暂停桥接，重新登录后需手动启用。</p>
-<p id="qq-logout-state" class="muted" role="status"></p>
-</section>
-<section class="card" id="access-settings" data-feature aria-labelledby="heading-access-settings" hidden>
-<h2 id="heading-access-settings">访问与连接</h2>
-<label for="admins">管理员QQ</label>
-<input id="admins" placeholder="例如：123456789,987654321" aria-describedby="admins-help">
-<p id="admins-help" class="muted">管理员可在私聊使用 /admin 运维指令，且必须同时在私聊白名单中。留空关闭运维权限；多个 QQ 号用英文逗号（,）、中文逗号（，）或空格分隔。</p>
-<label for="owners">私聊与控制者 QQ 白名单</label>
-<input id="owners" placeholder="例如：123456789,987654321" aria-describedby="owners-help">
-<p id="owners-help" class="muted">多个 QQ 号用英文逗号（,）分隔，例如：123456789,987654321。也支持中文逗号（，）或空格。</p>
-<label for="groups">允许的群号（留空仅私聊）</label>
-<input id="groups" placeholder="例如：123456789,987654321" aria-describedby="groups-help">
-<p id="groups-help" class="muted">多个群号用英文逗号（,）分隔，例如：123456789,987654321。也支持中文逗号（，）或空格；留空仅接收私聊。</p>
-<label for="endpoints">Antigravity 调试地址</label>
-<textarea id="endpoints" rows="3"></textarea>
-<button id="save">保存访问设置</button>
-<p class="muted">私聊仅响应白名单用户。允许的群中，所有成员均可聊天；群内 /status、/stop、/help 均需 @ 机器人。/stop 仅限白名单控制者停止当前 QQ 会话的任务。</p>
-</section>
-<section class="card" id="desktop-control" data-feature aria-labelledby="heading-desktop-control" hidden>
-<h2 id="heading-desktop-control">桌面与桥接</h2>
-<p class="muted">请使用带调试端口的启动脚本打开 Antigravity。QQ 桥接自动创建并复用四个独立主窗口，不同 QQ 私聊和群最多四路并行，同一私聊或群内保持消息顺序，同一项目任务仍按顺序执行。下面的窗口选择用于本地联调及新工作窗口的创建入口；选择会暂停桥接，解除选择不会暂停桥接。工作窗口可最小化；等待确认或待核对时保留该窗口，其他会话可使用空闲窗口继续执行。</p>
-<button id="discover" class="secondary">扫描桌面窗口</button>
-<select id="targets" aria-label="桌面窗口">
-<option value="">请先扫描</option>
-</select>
-<button id="bind">选择当前窗口</button>
-<button id="unbind" class="secondary">解除窗口选择</button>
-<p id="binding" class="muted"></p>
-<button id="toggle">启用桥接</button>
-<button id="snapshot" class="secondary">检查桌面状态</button>
-<pre id="desktop-state"></pre>
-</section>
-<section class="card" id="message-notifications" data-feature aria-labelledby="heading-message-notifications" hidden>
-<h2 id="heading-message-notifications">消息提示</h2>
-<label class="check-row" for="typing-indicator">
-<input id="typing-indicator" type="checkbox" checked aria-describedby="typing-help">
-<span>处理中显示“对方正在输入…”</span>
-</label>
-<p id="typing-help" class="muted">默认开启。私聊任务开始处理时显示 QQ 原生输入状态，处理期间自动续期，结束、停止或等待你回答时关闭。显示效果取决于手机 QQ 和接入端支持。</p>
-<button id="save-typing">保存输入状态设置</button>
-<p id="typing-saved" class="muted"></p>
-<label class="check-row" for="reply-on-receipt">
-<input id="reply-on-receipt" type="checkbox" aria-describedby="receipt-help">
-<span>收到消息后发送排队提示</span>
-</label>
-<p class="muted" data-typing-receipt-default>文字排队提示默认关闭，可按需开启。</p>
-<p id="receipt-help" class="muted">仅控制私聊中的“已收到，任务…已排队”确认。开启后，正式结果全部回传成功且提示发出未满 2 分钟时，会自动尝试撤回对应提示；失败、超时或送达未确认时保留。关闭后，正常回复结果和异常提示仍保留；群聊始终不发送这类提示。保存后立即用于后续消息。</p>
-<button id="save-receipt">保存消息提示</button>
-<p id="receipt-saved" class="muted"></p>
-<h3>连续私聊消息合并</h3>
-<label for="private-debounce">等待最后一条消息的时间</label>
-<select id="private-debounce" aria-describedby="debounce-help">
-<option value="0">关闭</option>
-<option value="1500">1.5 秒</option>
-<option value="2000">2 秒</option>
-<option value="2500">2.5 秒</option>
-<option value="3000">3 秒</option>
-<option value="3500">3.5 秒</option>
-<option value="4000">4 秒</option>
-<option value="4500">4.5 秒</option>
-<option value="5000">5 秒</option>
-<option value="5500">5.5 秒</option>
-<option value="6000">6 秒</option>
-</select>
-<p id="debounce-help" class="muted">在等待时间内，同一私聊连续发送的文字和图片会合为一轮。每收到一条新消息就重新计时，合计最多 4 张图片。引用消息单独处理。</p>
-<button id="save-debounce">保存合并设置</button>
-<p id="debounce-saved" class="muted"></p>
-</section>
-<section class="card" id="behavior-settings" data-feature aria-labelledby="heading-behavior-settings" hidden>
-<h2 id="heading-behavior-settings">人设管理</h2>
-<p class="muted">人设以 Antigravity 原生规则标签随本轮消息提交，聊天记录不再展开整段人设。保存后从下一轮生效，已有记录保留原样。</p>
-<section class="persona-editor" id="global-persona-editor" aria-labelledby="heading-global-persona">
-<h3 id="heading-global-persona">全局人设</h3>
-<label for="persona">全局人设内容</label>
-<textarea id="persona" rows="5" maxlength="20000" aria-describedby="global-persona-help" placeholder="例如：你是一位简洁、友善的助手。请用中文回答。"></textarea>
-<p id="global-persona-help" class="muted">最多 20,000 字，可留空。用于跟随全局的 QQ 会话和本地联调；这里只保存全局人设。</p>
-<button id="save-global-persona">保存全局人设</button>
-<p id="global-persona-state" class="muted" role="status"></p>
-</section>
-<section class="persona-editor" id="library-persona-editor" aria-labelledby="heading-library-persona">
-<h3 id="heading-library-persona">自定义人设库</h3>
-<label for="persona-library">人设库</label>
-<select id="persona-library">
-<option value="">请选择库中人设</option>
-</select>
-<button id="load-persona" class="secondary" disabled>载入编辑框</button>
-<p id="persona-library-info" class="muted"></p>
-<label for="persona-name">人设名称（1–60 字）</label>
-<input id="persona-name" maxlength="60" placeholder="例如：简洁助手">
-<label for="persona-content">自定义人设内容</label>
-<textarea id="persona-content" rows="7" maxlength="20000" aria-describedby="persona-library-help" placeholder="例如：你是一位简洁、友善的助手。请用中文回答。"></textarea>
-<p id="persona-library-help" class="muted">最多保存 100 个人设，名称不能重复；每个人设内容不能为空，最多 20,000 字。选择后点击“载入编辑框”仅载入此处，不会覆盖全局人设草稿。</p>
-<button id="create-persona" class="secondary" disabled>保存为新人设</button>
-<button id="update-persona" class="secondary" disabled>更新所选人设</button>
-<button id="delete-persona" class="danger" disabled>删除人设</button>
-<button id="copy-persona-to-global" class="secondary" disabled>复制到全局编辑框</button>
-<p id="persona-library-state" class="muted" role="status"></p>
-<p class="muted">保存或更新库中人设仅影响选用它的会话，从下一轮生效。复制到全局编辑框后，还需点击“保存全局人设”；全局保存独立文本副本，后续库中修改不会自动同步。</p>
-</section>
-</section>
-<section class="card" id="group-settings" data-feature aria-labelledby="heading-group-settings" hidden>
-<h2 id="heading-group-settings">群回复策略</h2>
-<p class="muted">群聊固定为聊天与公网资料查询模式，支持理解 QQ 附图；本机文件、命令、浏览器操作、下载、MCP、子代理和定时任务均禁用。群内不可使用 /appr、/approval 或 /deny，私聊保持原有能力。</p>
-<div class="grid">
-<div>
-<label for="group-probability">未被 @ 时的回复概率（0–100%）</label>
-<input id="group-probability" type="number" min="0" max="100" step="any" value="0">
+  <aside class="sidebar">
+    <p class="nav-heading">功能导航</p>
+    <nav class="feature-nav" id="feature-nav" aria-label="功能导航">
+      <div class="nav-group">
+        <span class="nav-group-label">运行监控</span>
+        <button type="button" class="nav-button active" data-panel="task-history" aria-controls="task-history" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          <span>任务记录</span>
+        </button>
+        <button type="button" class="nav-button" data-panel="qq-sessions" aria-controls="qq-sessions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+          <span>独立 QQ 会话</span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-label">连接与控制</span>
+        <button type="button" class="nav-button" data-panel="qq-login" aria-controls="qq-login">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"/></svg>
+          <span>QQ 登录</span>
+        </button>
+        <button type="button" class="nav-button" data-panel="desktop-control" aria-controls="desktop-control">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <span>桌面与桥接</span>
+        </button>
+        <button type="button" class="nav-button" data-panel="access-settings" aria-controls="access-settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>访问与连接</span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-label">对话与策略</span>
+        <button type="button" class="nav-button" data-panel="behavior-settings" aria-controls="behavior-settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.28 1.28L21 12l-5.8 1.9a2 2 0 0 0-1.28 1.28L12 21l-1.9-5.8a2 2 0 0 0-1.28-1.28L3 12l5.8-1.9a2 2 0 0 0 1.28-1.28z"/></svg>
+          <span>人设管理</span>
+        </button>
+        <button type="button" class="nav-button" data-panel="group-settings" aria-controls="group-settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>群回复策略</span>
+        </button>
+        <button type="button" class="nav-button" data-panel="generation-settings" aria-controls="generation-settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>
+          <span>模型与思考</span>
+        </button>
+        <button type="button" class="nav-button" data-panel="message-notifications" aria-controls="message-notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span>消息提示</span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-group-label">维护与调试</span>
+        <button type="button" class="nav-button" data-panel="media-cache" aria-controls="media-cache">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+          <span>图片缓存</span>
+        </button>
+        <button type="button" class="nav-button" data-panel="data-backup" aria-controls="data-backup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+          <span>数据备份</span>
+        </button>
+        <button type="button" class="nav-button" data-panel="local-test" aria-controls="local-test">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          <span>本地联调</span>
+        </button>
+      </div>
+    </nav>
+  </aside>
+
+  <main id="feature-content">
+    <section class="card" id="qq-login" data-feature aria-labelledby="heading-qq-login" hidden>
+      <div class="panel-head">
+        <div class="panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"/></svg>
+        </div>
+        <div class="panel-title-block">
+          <h2 id="heading-qq-login">QQ 登录</h2>
+          <p class="muted">使用接收消息的 QQ 账号扫码。已连接时无需再次扫码；回复范围由“访问与连接”中的白名单和群策略控制。</p>
+        </div>
+      </div>
+
+      <div class="qr-layout">
+        <div class="qr-stage">
+          <div class="qr-frame">
+            <img id="qr" alt="QQ 登录二维码" width="240" height="240" style="display:none">
+            <div class="qr-placeholder" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"/></svg>
+            </div>
+          </div>
+          <p id="qr-state" class="muted status-chip-text">点击“显示二维码”加载。</p>
+        </div>
+
+        <div class="qr-controls-col">
+          <div class="sub-card">
+            <h3>扫码与会话操作</h3>
+            <div class="btn-group">
+              <button id="show-qr" class="secondary">显示二维码</button>
+              <button id="refresh-qr" class="secondary">刷新失效二维码</button>
+            </div>
+          </div>
+
+          <div class="sub-card danger-zone">
+            <h3>退出登录</h3>
+            <p id="qq-logout-help" class="muted">退出后需重新扫码登录；有未完成任务时请先处理。退出操作会暂停桥接，重新登录后需手动启用。</p>
+            <div class="btn-group">
+              <button id="logout-qq" class="danger" disabled aria-describedby="qq-logout-help">退出 QQ 登录</button>
+            </div>
+            <p id="qq-logout-state" class="muted status-note" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="access-settings" data-feature aria-labelledby="heading-access-settings" hidden>
+      <div class="panel-head">
+        <div class="panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        </div>
+        <div class="panel-title-block">
+          <h2 id="heading-access-settings">访问与连接</h2>
+          <p class="muted">私聊仅响应白名单用户。允许的群中，所有成员均可聊天；群内 /status、/stop、/help 均需 @ 机器人。/stop 仅限白名单控制者停止当前 QQ 会话的任务。</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="sub-card">
+          <h3>访问白名单</h3>
+          <div class="field-group">
+            <label for="admins">管理员QQ</label>
+            <input id="admins" class="mono-input" placeholder="例如：123456789,987654321" aria-describedby="admins-help">
+            <p id="admins-help" class="muted field-help">管理员可在私聊使用 /admin 运维指令，且必须同时在私聊白名单中。留空关闭运维权限；多个 QQ 号用英文逗号（,）、中文逗号（，）或空格分隔。</p>
+          </div>
+
+          <div class="field-group">
+            <label for="owners">私聊与控制者 QQ 白名单</label>
+            <input id="owners" class="mono-input" placeholder="例如：123456789,987654321" aria-describedby="owners-help">
+            <p id="owners-help" class="muted field-help">多个 QQ 号用英文逗号（,）分隔，例如：123456789,987654321。也支持中文逗号（，）或空格。</p>
+          </div>
+
+          <div class="field-group">
+            <label for="groups">允许的群号（留空仅私聊）</label>
+            <input id="groups" class="mono-input" placeholder="例如：123456789,987654321" aria-describedby="groups-help">
+            <p id="groups-help" class="muted field-help">多个群号用英文逗号（,）分隔，例如：123456789,987654321。也支持中文逗号（，）或空格；留空仅接收私聊。</p>
+          </div>
+        </div>
+
+        <div class="sub-card">
+          <h3>调试连接端点</h3>
+          <div class="field-group">
+            <label for="endpoints">Antigravity 调试地址</label>
+            <textarea id="endpoints" class="mono-input" rows="3"></textarea>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <button id="save">保存访问设置</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="desktop-control" data-feature aria-labelledby="heading-desktop-control" hidden>
+      <div class="panel-head">
+        <div class="panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        </div>
+        <div class="panel-title-block">
+          <h2 id="heading-desktop-control">桌面与桥接</h2>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="callout">
+          <p class="muted">请使用带调试端口的启动脚本打开 Antigravity。QQ 桥接自动创建并复用四个独立主窗口，不同 QQ 私聊和群最多四路并行，同一私聊或群内保持消息顺序，同一项目任务仍按顺序执行。下面的窗口选择用于本地联调及新工作窗口的创建入口；选择会暂停桥接，解除选择不会暂停桥接。工作窗口可最小化；等待确认或待核对时保留该窗口，其他会话可使用空闲窗口继续执行。</p>
+        </div>
+
+        <div class="sub-card">
+          <h3>桥接控制与状态</h3>
+          <p id="binding" class="muted binding-readout"></p>
+          <div class="btn-group">
+            <button id="toggle">启用桥接</button>
+            <button id="snapshot" class="secondary">检查桌面状态</button>
+          </div>
+          <pre id="desktop-state" class="terminal-box"></pre>
+        </div>
+
+        <div class="sub-card">
+          <h3>工作窗口选择</h3>
+          <div class="control-row">
+            <select id="targets" aria-label="桌面窗口">
+              <option value="">请先扫描</option>
+            </select>
+            <button id="discover" class="secondary">扫描桌面窗口</button>
+          </div>
+          <div class="btn-group">
+            <button id="bind">选择当前窗口</button>
+            <button id="unbind" class="secondary">解除窗口选择</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="message-notifications" data-feature aria-labelledby="heading-message-notifications" hidden>
+      <div class="panel-head">
+        <div class="panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        </div>
+        <div class="panel-title-block">
+          <h2 id="heading-message-notifications">消息提示</h2>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="sub-card">
+          <h3>输入状态指示</h3>
+          <label class="check-row" for="typing-indicator">
+            <input id="typing-indicator" type="checkbox" checked aria-describedby="typing-help">
+            <span>处理中显示“对方正在输入…”</span>
+          </label>
+          <p id="typing-help" class="muted field-help">默认开启。私聊任务开始处理时显示 QQ 原生输入状态，处理期间自动续期，结束、停止或等待你回答时关闭。显示效果取决于手机 QQ 和接入端支持。</p>
+          <div class="action-status-row">
+            <button id="save-typing">保存输入状态设置</button>
+            <p id="typing-saved" class="muted status-inline"></p>
+          </div>
+        </div>
+
+        <div class="sub-card">
+          <h3>排队确认提示</h3>
+          <label class="check-row" for="reply-on-receipt">
+            <input id="reply-on-receipt" type="checkbox" aria-describedby="receipt-help">
+            <span>收到消息后发送排队提示</span>
+          </label>
+          <p class="muted field-help" data-typing-receipt-default>文字排队提示默认关闭，可按需开启。</p>
+          <p id="receipt-help" class="muted field-help">仅控制私聊中的“已收到，任务…已排队”确认。开启后，正式结果全部回传成功且提示发出未满 2 分钟时，会自动尝试撤回对应提示；失败、超时或送达未确认时保留。关闭后，正常回复结果和异常提示仍保留；群聊始终不发送这类提示。保存后立即用于后续消息。</p>
+          <div class="action-status-row">
+            <button id="save-receipt">保存消息提示</button>
+            <p id="receipt-saved" class="muted status-inline"></p>
+          </div>
+        </div>
+
+        <div class="sub-card">
+          <h3>连续私聊消息合并</h3>
+          <div class="field-group compact-field">
+            <label for="private-debounce">等待最后一条消息的时间</label>
+            <select id="private-debounce" aria-describedby="debounce-help">
+              <option value="0">关闭</option>
+              <option value="1500">1.5 秒</option>
+              <option value="2000">2 秒</option>
+              <option value="2500">2.5 秒</option>
+              <option value="3000">3 秒</option>
+              <option value="3500">3.5 秒</option>
+              <option value="4000">4 秒</option>
+              <option value="4500">4.5 秒</option>
+              <option value="5000">5 秒</option>
+              <option value="5500">5.5 秒</option>
+              <option value="6000">6 秒</option>
+            </select>
+            <p id="debounce-help" class="muted field-help">在等待时间内，同一私聊连续发送的文字和图片会合为一轮。每收到一条新消息就重新计时，合计最多 4 张图片。引用消息单独处理。</p>
+          </div>
+          <div class="action-status-row">
+            <button id="save-debounce">保存合并设置</button>
+            <p id="debounce-saved" class="muted status-inline"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="behavior-settings" data-feature aria-labelledby="heading-behavior-settings" hidden>
+      <div class="panel-head">
+        <div class="panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.28 1.28L21 12l-5.8 1.9a2 2 0 0 0-1.28 1.28L12 21l-1.9-5.8a2 2 0 0 0-1.28-1.28L3 12l5.8-1.9a2 2 0 0 0 1.28-1.28z"/></svg>
+        </div>
+        <div class="panel-title-block">
+          <h2 id="heading-behavior-settings">人设管理</h2>
+          <p class="muted">人设以 Antigravity 原生规则标签随本轮消息提交，聊天记录不再展开整段人设。保存后从下一轮生效，已有记录保留原样。</p>
+        </div>
+      </div>
+
+      <div class="persona-workspace">
+        <section class="persona-editor sub-card" id="global-persona-editor" aria-labelledby="heading-global-persona">
+          <h3 id="heading-global-persona">全局人设</h3>
+          <div class="field-group">
+            <label for="persona">全局人设内容</label>
+            <textarea id="persona" rows="6" maxlength="20000" aria-describedby="global-persona-help" placeholder="例如：你是一位简洁、友善的助手。请用中文回答。"></textarea>
+            <p id="global-persona-help" class="muted field-help">最多 20,000 字，可留空。用于跟随全局的 QQ 会话和本地联调；这里只保存全局人设。</p>
+          </div>
+          <div class="btn-group">
+            <button id="save-global-persona">保存全局人设</button>
+          </div>
+          <p id="global-persona-state" class="muted status-note" role="status"></p>
+        </section>
+
+        <section class="persona-editor sub-card" id="library-persona-editor" aria-labelledby="heading-library-persona">
+          <h3 id="heading-library-persona">自定义人设库</h3>
+          <div class="field-group">
+            <label for="persona-library">人设库</label>
+            <div class="control-row">
+              <select id="persona-library">
+                <option value="">请选择库中人设</option>
+              </select>
+              <button id="load-persona" class="secondary" disabled>载入编辑框</button>
+            </div>
+            <p id="persona-library-info" class="muted field-help"></p>
+          </div>
+
+          <div class="field-group">
+            <label for="persona-name">人设名称（1–60 字）</label>
+            <input id="persona-name" maxlength="60" placeholder="例如：简洁助手">
+          </div>
+
+          <div class="field-group">
+            <label for="persona-content">自定义人设内容</label>
+            <textarea id="persona-content" rows="7" maxlength="20000" aria-describedby="persona-library-help" placeholder="例如：你是一位简洁、友善的助手。请用中文回答。"></textarea>
+            <p id="persona-library-help" class="muted field-help">最多保存 100 个人设，名称不能重复；每个人设内容不能为空，最多 20,000 字。选择后点击“载入编辑框”仅载入此处，不会覆盖全局人设草稿。</p>
+          </div>
+
+          <div class="btn-group">
+            <button id="create-persona" class="secondary" disabled>保存为新人设</button>
+            <button id="update-persona" class="secondary" disabled>更新所选人设</button>
+            <button id="copy-persona-to-global" class="secondary" disabled>复制到全局编辑框</button>
+            <button id="delete-persona" class="danger" disabled>删除人设</button>
+          </div>
+          <p id="persona-library-state" class="muted status-note" role="status"></p>
+          <p class="muted field-help">保存或更新库中人设仅影响选用它的会话，从下一轮生效。复制到全局编辑框后，还需点击“保存全局人设”；全局保存独立文本副本，后续库中修改不会自动同步。</p>
+        </section>
+      </div>
+    </section>
+
+    <section class="card" id="group-settings" data-feature aria-labelledby="heading-group-settings" hidden>
+      <div class="panel-head">
+        <div class="panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <div class="panel-title-block">
+          <h2 id="heading-group-settings">群回复策略</h2>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="callout">
+          <p class="muted">群聊固定为聊天与公网资料查询模式，支持理解 QQ 附图；本机文件、命令、浏览器操作、下载、MCP、子代理和定时任务均禁用。群内不可使用 /appr、/approval 或 /deny，私聊保持原有能力。</p>
+        </div>
+
+        <div class="sub-card">
+          <h3>全局策略</h3>
+          <div class="grid">
+            <div class="field-group">
+              <label for="group-probability">未被 @ 时的回复概率（0–100%）</label>
+              <input id="group-probability" type="number" min="0" max="100" step="any" value="0">
+            </div>
+            <div class="field-group">
+              <label for="group-cooldown">同一群的主动回复冷却（秒）</label>
+              <input id="group-cooldown" type="number" min="0" max="86400" step="1" value="60">
+            </div>
+          </div>
+          <p class="muted field-help">默认概率 0%，冷却 60 秒。群内 @ 机器人时必回，不受概率和冷却限制；群白名单、自消息与附件过滤仍然生效。同群已有排队、执行或发送中的任务时，未 @ 的消息直接略过，@ 消息仍会排队。</p>
+        </div>
+
+        <div class="sub-card">
+          <label class="section-label">按群覆盖</label>
+          <p class="muted field-help">覆盖指定群的概率和冷却；只有访问设置中允许的群才会生效。留空则使用全局策略。</p>
+          <div id="group-overrides"></div>
+          <div class="btn-group">
+            <button id="add-group-override" class="secondary">添加群策略</button>
+            <button id="save-group-settings">保存群策略</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="generation-settings" data-feature aria-labelledby="heading-generation-settings" hidden>
+      <div class="panel-head">
+        <div class="panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg>
+        </div>
+        <div class="panel-title-block">
+          <h2 id="heading-generation-settings">默认模型与思考等级</h2>
+          <p class="muted">模型选项从手动所选窗口读取；未选择时，会从已配置的 CDP 地址自动确定可用窗口。请先配置调试地址、暂停桥接，处理完排队、运行和待核对任务，并让桌面保持空闲；读取时会短暂打开并关闭模型菜单。</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="sub-card">
+          <h3>桌面模型选项</h3>
+          <div class="action-status-row">
+            <button id="load-generation" class="secondary">从桌面读取可用选项</button>
+            <p id="generation-load-state" class="muted status-inline" role="status">尚未读取。已保存的设置会保留，不会自动改成跟随桌面。</p>
+          </div>
+          <p id="generation-current" class="muted status-note"></p>
+        </div>
+
+        <div class="sub-card">
+          <h3>模型与思考等级设置</h3>
+          <div class="grid">
+            <div class="field-group">
+              <label for="generation-model">默认模型</label>
+              <select id="generation-model">
+                <option value="">跟随桌面（不指定模型）</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="generation-thinking">思考等级</label>
+              <select id="generation-thinking" disabled>
+                <option value="">跟随桌面</option>
+              </select>
+            </div>
+          </div>
+          <p id="generation-hint" class="muted field-help"></p>
+          <div class="action-status-row">
+            <button id="save-generation">保存模型设置</button>
+            <p id="generation-saved" class="muted status-inline"></p>
+          </div>
+          <p class="muted field-help">保存只影响下一轮任务，包括本地联调；不会中断当前回复。指定模型但不指定等级时，使用桌面记录的该模型默认等级。选项不可用时会明确报错，不会自动换成其他模型。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="qq-sessions" data-feature aria-labelledby="heading-qq-sessions" hidden>
+      <div class="panel-head">
+        <div class="panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+        </div>
+        <div class="panel-title-block">
+          <h2 id="heading-qq-sessions">独立 QQ 会话</h2>
+        </div>
+      </div>
+
+      <div class="stack">
+        <details class="guide-drawer">
+          <summary>快捷指令速览</summary>
+          <div class="guide-grid">
+            <p class="muted">同一账号下，每个私聊用户、每个群使用各自的 Antigravity 对话；不同 QQ 账号也彼此隔离。每个会话可跟随全局、使用普通助手或选用库中人设，保存后从下一轮生效。白名单用户可在私聊中单独发送 /new_session 新建对话，也可发送 /new_session 周末计划 指定名称。桥接须启用，本 QQ 会话的待核对任务须先处理；命令与消息统一排队，前面的任务完成后，会自动发送简短初始化消息并进行一次模型调用，确认新会话 UUID 后才切换当前私聊绑定。切换成功后的消息使用新会话，旧对话和该私聊的人设选择保留。若在 Antigravity 删除了已绑定对话，下一条 QQ 消息可在明确确认旧会话不存在后自动重建，保留人设选择；被删除的旧上下文无法恢复。</p>
+            <p class="muted">私聊发送 /show 查看对话标题和项目名称，/switch 1 切换对话，/rename 1 新名称 修改标题。发送 /project 查看项目，/project 1 在项目中新建对话。</p>
+            <p class="muted">模型提问会同步到 QQ：发送 /question 查看；/answer 2 选择，/answer text 内容 自定义，/answer skip 跳过。多选可写 /answer 1,3。群内须 @ 机器人，且仅原任务发起人可作答。</p>
+            <p class="muted">权限审批（命令、文件、网页、浏览器、下载和 MCP）会同步到 QQ：/approval 查看，/appr A12 once 仅本次允许，/appr A12 conversation 当前对话允许，/appr A12 global 全局允许，/deny A12 [替代说明] 拒绝。请使用实际编号及显示的授权范围；审批仅限白名单控制者私聊使用，群聊不可审批。</p>
+          </div>
+        </details>
+
+        <div id="sessions"></div>
+      </div>
+    </section>
+
+    <section class="card" id="data-backup" data-feature aria-labelledby="heading-data-backup" hidden>
+      <div class="panel-head">
+        <div class="panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+        </div>
+        <div class="panel-title-block">
+          <h2 id="heading-data-backup">数据备份</h2>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="sub-card">
+          <p class="card-kicker">导出数据库快照</p>
+          <div class="grid">
+            <div class="callout callout-info">
+              <p class="muted">桥接运行期间也可导出，无需暂停或退出 QQ。快照包含任务记录、人设库、会话映射、模型选择和 QQ 回传状态。</p>
+            </div>
+            <div class="callout callout-warn">
+              <p class="muted">快照不包含配置文件、图片与普通文件归档、QQ 登录数据，以及 Antigravity 原生会话和规则文件；这些内容需要另行备份。</p>
+            </div>
+          </div>
+          <div class="btn-group">
+            <button id="export-database" disabled>导出数据库快照</button>
+            <button id="cancel-database-export" class="secondary" hidden>取消导出</button>
+          </div>
+          <p id="database-backup-state" class="muted status-note" role="status"></p>
+        </div>
+
+        <div class="sub-card">
+          <h3>快照包含与恢复说明</h3>
+          <p class="muted">导出完成并通过完整性检查后，浏览器会下载一个 .sqlite 文件。恢复前请停止服务并关闭桥接，启动后先核对快照中的未完成任务，再启用桥接。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="local-test" data-feature aria-labelledby="heading-local-test" hidden>
+      <div class="panel-head">
+        <div class="panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        </div>
+        <div class="panel-title-block">
+          <h2 id="heading-local-test">本地联调</h2>
+          <p class="muted">本地联调仍需先在“桌面与桥接”手动选择一个现有会话，并启用桥接。测试消息发送到该会话，结果显示在任务记录，不发送到 QQ。QQ 消息使用独立工作窗口，不需要先配置本地联调。</p>
+        </div>
+      </div>
+
+      <div class="sub-card">
+        <h3>发送联调消息</h3>
+        <div class="field-group">
+          <textarea id="prompt" rows="4" placeholder="例如：请只回复“桥接正常”，不要使用工具。"></textarea>
+        </div>
+        <div class="btn-group">
+          <button id="test">发送测试消息</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="media-cache" data-feature aria-labelledby="heading-media-cache" hidden>
+      <div class="panel-head">
+        <div class="panel-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+        </div>
+        <div class="panel-title-block">
+          <h2 id="heading-media-cache">图片缓存</h2>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="callout callout-warn">
+          <p class="muted">普通文件的输入归档和生成文件也在 data/media 内，清理会一并删除，请先另存需要保留的文件。</p>
+          <p class="muted">清理桥接的 <code>data/media/</code> 图片归档及本项目隔离 QQ 的原始图片缓存，不涉及日常 QQ、数据库、登录数据或二维码。清理后相关任务的图片预览将不可用；任务文字和记录保留。</p>
+        </div>
+
+        <div class="sub-card">
+          <h3>自动保留策略</h3>
+          <div class="retention-row">
+            <label class="check-row" for="media-retention-enabled">
+              <input id="media-retention-enabled" type="checkbox">
+              <span>自动清理过期图片</span>
+            </label>
+            <div class="retention-days-field">
+              <label for="media-retention-days">图片保留天数（1–3650 天）</label>
+              <input id="media-retention-days" type="number" min="1" max="3650" step="1" value="30">
+            </div>
+          </div>
+          <div class="action-status-row">
+            <button id="save-media-retention">保存清理设置</button>
+            <p id="media-retention-saved" class="muted status-inline" role="status"></p>
+          </div>
+        </div>
+
+        <div class="sub-card">
+          <h3>缓存占用与手动清理</h3>
+          <div class="telemetry-box">
+            <p id="media-cache-summary" class="muted">尚未读取统计。</p>
+            <p id="media-cache-last-run" class="muted"></p>
+          </div>
+          <div class="btn-group">
+            <button id="refresh-media-cache" class="secondary">刷新统计</button>
+            <button id="cleanup-media-expired" class="secondary">清理过期图片</button>
+            <button id="cleanup-media-all" class="danger">清空可清理缓存</button>
+          </div>
+          <p class="muted field-help">手动清理先预览并确认；“清理过期图片”使用已保存的保留天数。两种清理均跳过受保护任务及不受管理的目录；隔离 QQ 最近 1 小时的原始图片、未结束任务引用的文件也会保留。</p>
+          <p id="media-cache-state" class="muted status-note" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="task-history" data-feature aria-labelledby="heading-task-history">
+      <div class="panel-head row">
+        <div class="panel-head-main">
+          <div class="panel-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          </div>
+          <div class="panel-title-block">
+            <h2 id="heading-task-history">任务记录</h2>
+          </div>
+        </div>
+        <button id="refresh" class="secondary">刷新</button>
+      </div>
+
+      <div class="history-toolbar">
+        <div class="history-filter">
+          <div class="history-date-field">
+            <label for="history-date">任务日期（北京时间）</label>
+            <input id="history-date" type="date" min="2000-01-01" max="9999-12-31">
+          </div>
+          <button id="history-query" class="secondary">查询日期</button>
+          <button id="history-today" class="secondary">今天</button>
+        </div>
+        <div class="history-pager">
+          <button id="history-prev" class="secondary" disabled>上一页</button>
+          <button id="history-next" class="secondary" disabled>下一页</button>
+        </div>
+      </div>
+
+      <p id="history-summary" class="muted history-summary-bar" role="status"></p>
+      <p id="history-error" class="muted error-banner" role="alert"></p>
+
+      <details class="guide-drawer history-notes-drawer">
+        <summary>查询与核对说明</summary>
+        <div class="history-notes">
+          <p class="muted">默认跟随北京时间今天；查询日期后固定查看该日，点击“今天”恢复自动跨日。每页 50 条，按任务创建时间归属日期。未完成任务可能在其他日期，全局操作保护不受当前查询影响。</p>
+          <p class="muted">“待核对”表示消息可能已经提交，不会自动重发。先检查桌面是否仍在执行，再标记已处理。图片按需查看，仅显示已校验的本机归档；预览不会再次发送 QQ 消息。</p>
+        </div>
+      </details>
+
+      <div id="tasks"></div>
+    </section>
+  </main>
 </div>
-<div>
-<label for="group-cooldown">同一群的主动回复冷却（秒）</label>
-<input id="group-cooldown" type="number" min="0" max="86400" step="1" value="60">
-</div>
-</div>
-<p class="muted">默认概率 0%，冷却 60 秒。群内 @ 机器人时必回，不受概率和冷却限制；群白名单、自消息与附件过滤仍然生效。同群已有排队、执行或发送中的任务时，未 @ 的消息直接略过，@ 消息仍会排队。</p>
-<label>按群覆盖</label>
-<p class="muted">覆盖指定群的概率和冷却；只有访问设置中允许的群才会生效。留空则使用全局策略。</p>
-<div id="group-overrides"></div>
-<button id="add-group-override" class="secondary">添加群策略</button>
-<button id="save-group-settings">保存群策略</button>
-</section>
-<section class="card" id="generation-settings" data-feature aria-labelledby="heading-generation-settings" hidden>
-<h2 id="heading-generation-settings">默认模型与思考等级</h2>
-<p class="muted">模型选项从手动所选窗口读取；未选择时，会从已配置的 CDP 地址自动确定可用窗口。请先配置调试地址、暂停桥接，处理完排队、运行和待核对任务，并让桌面保持空闲；读取时会短暂打开并关闭模型菜单。</p>
-<button id="load-generation" class="secondary">从桌面读取可用选项</button>
-<p id="generation-load-state" class="muted" role="status">尚未读取。已保存的设置会保留，不会自动改成跟随桌面。</p>
-<p id="generation-current" class="muted"></p>
-<div class="grid">
-<div>
-<label for="generation-model">默认模型</label>
-<select id="generation-model">
-<option value="">跟随桌面（不指定模型）</option>
-</select>
-</div>
-<div>
-<label for="generation-thinking">思考等级</label>
-<select id="generation-thinking" disabled>
-<option value="">跟随桌面</option>
-</select>
-</div>
-</div>
-<p id="generation-hint" class="muted"></p>
-<button id="save-generation">保存模型设置</button>
-<p id="generation-saved" class="muted"></p>
-<p class="muted">保存只影响下一轮任务，包括本地联调；不会中断当前回复。指定模型但不指定等级时，使用桌面记录的该模型默认等级。选项不可用时会明确报错，不会自动换成其他模型。</p>
-</section>
-<section class="card" id="qq-sessions" data-feature aria-labelledby="heading-qq-sessions" hidden>
-<h2 id="heading-qq-sessions">独立 QQ 会话</h2>
-<p class="muted">同一账号下，每个私聊用户、每个群使用各自的 Antigravity 对话；不同 QQ 账号也彼此隔离。每个会话可跟随全局、使用普通助手或选用库中人设，保存后从下一轮生效。白名单用户可在私聊中单独发送 /new_session 新建对话，也可发送 /new_session 周末计划 指定名称。桥接须启用，本 QQ 会话的待核对任务须先处理；命令与消息统一排队，前面的任务完成后，会自动发送简短初始化消息并进行一次模型调用，确认新会话 UUID 后才切换当前私聊绑定。切换成功后的消息使用新会话，旧对话和该私聊的人设选择保留。若在 Antigravity 删除了已绑定对话，下一条 QQ 消息可在明确确认旧会话不存在后自动重建，保留人设选择；被删除的旧上下文无法恢复。</p>
-<p class="muted">私聊发送 /show 查看对话标题和项目名称，/switch 1 切换对话，/rename 1 新名称 修改标题。发送 /project 查看项目，/project 1 在项目中新建对话。</p>
-<p class="muted">模型提问会同步到 QQ：发送 /question 查看；/answer 2 选择，/answer text 内容 自定义，/answer skip 跳过。多选可写 /answer 1,3。群内须 @ 机器人，且仅原任务发起人可作答。</p>
-<p class="muted">权限审批（命令、文件、网页、浏览器、下载和 MCP）会同步到 QQ：/approval 查看，/appr A12 once 仅本次允许，/appr A12 conversation 当前对话允许，/appr A12 global 全局允许，/deny A12 [替代说明] 拒绝。请使用实际编号及显示的授权范围；审批仅限白名单控制者私聊使用，群聊不可审批。</p>
-<div id="sessions"></div>
-</section>
-<section class="card" id="data-backup" data-feature aria-labelledby="heading-data-backup" hidden>
-<h2 id="heading-data-backup">数据备份</h2>
-<p>导出数据库快照</p>
-<p class="muted">桥接运行期间也可导出，无需暂停或退出 QQ。快照包含任务记录、人设库、会话映射、模型选择和 QQ 回传状态。</p>
-<p class="muted">快照不包含配置文件、图片与普通文件归档、QQ 登录数据，以及 Antigravity 原生会话和规则文件；这些内容需要另行备份。</p>
-<button id="export-database" disabled>导出数据库快照</button>
-<button id="cancel-database-export" class="secondary" hidden>取消导出</button>
-<p id="database-backup-state" class="muted" role="status"></p>
-<p class="muted">导出完成并通过完整性检查后，浏览器会下载一个 .sqlite 文件。恢复前请停止服务并关闭桥接，启动后先核对快照中的未完成任务，再启用桥接。</p>
-</section>
-<section class="card" id="local-test" data-feature aria-labelledby="heading-local-test" hidden>
-<h2 id="heading-local-test">本地联调</h2>
-<p class="muted">本地联调仍需先在“桌面与桥接”手动选择一个现有会话，并启用桥接。测试消息发送到该会话，结果显示在任务记录，不发送到 QQ。QQ 消息使用独立工作窗口，不需要先配置本地联调。</p>
-<textarea id="prompt" rows="2" placeholder="例如：请只回复“桥接正常”，不要使用工具。"></textarea>
-<button id="test">发送测试消息</button>
-</section>
-<section class="card" id="media-cache" data-feature aria-labelledby="heading-media-cache" hidden>
-<h2 id="heading-media-cache">图片缓存</h2>
-<p class="muted">普通文件的输入归档和生成文件也在 data/media 内，清理会一并删除，请先另存需要保留的文件。</p>
-<p class="muted">清理桥接的 <code>data/media/</code> 图片归档及本项目隔离 QQ 的原始图片缓存，不涉及日常 QQ、数据库、登录数据或二维码。清理后相关任务的图片预览将不可用；任务文字和记录保留。</p>
-<label class="check-row" for="media-retention-enabled">
-<input id="media-retention-enabled" type="checkbox">
-<span>自动清理过期图片</span>
-</label>
-<label for="media-retention-days">图片保留天数（1–3650 天）</label>
-<input id="media-retention-days" type="number" min="1" max="3650" step="1" value="30">
-<button id="save-media-retention">保存清理设置</button>
-<p id="media-retention-saved" class="muted" role="status"></p>
-<p id="media-cache-summary" class="muted">尚未读取统计。</p>
-<p id="media-cache-last-run" class="muted"></p>
-<button id="refresh-media-cache" class="secondary">刷新统计</button>
-<button id="cleanup-media-expired" class="secondary">清理过期图片</button>
-<button id="cleanup-media-all" class="danger">清空可清理缓存</button>
-<p class="muted">手动清理先预览并确认；“清理过期图片”使用已保存的保留天数。两种清理均跳过受保护任务及不受管理的目录；隔离 QQ 最近 1 小时的原始图片、未结束任务引用的文件也会保留。</p>
-<p id="media-cache-state" class="muted" role="status"></p>
-</section>
-<section class="card" id="task-history" data-feature aria-labelledby="heading-task-history">
-<div class="row">
-<h2 id="heading-task-history">任务记录</h2>
-<button id="refresh" class="secondary">刷新</button>
-</div>
-<div class="history-filter">
-<div class="history-date-field">
-<label for="history-date">任务日期（北京时间）</label>
-<input id="history-date" type="date" min="2000-01-01" max="9999-12-31">
-</div>
-<button id="history-query" class="secondary">查询日期</button>
-<button id="history-today" class="secondary">今天</button>
-</div>
-<p class="muted">默认跟随北京时间今天；查询日期后固定查看该日，点击“今天”恢复自动跨日。每页 50 条，按任务创建时间归属日期。未完成任务可能在其他日期，全局操作保护不受当前查询影响。</p>
-<p id="history-summary" class="muted" role="status"></p>
-<p id="history-error" class="muted" role="alert"></p>
-<button id="history-prev" class="secondary" disabled>上一页</button>
-<button id="history-next" class="secondary" disabled>下一页</button>
-<p class="muted">“待核对”表示消息可能已经提交，不会自动重发。先检查桌面是否仍在执行，再标记已处理。图片按需查看，仅显示已校验的本机归档；预览不会再次发送 QQ 消息。</p>
-<div id="tasks"></div>
-</section>
-</main>
-</div>
+
 <script type="module" src="/js/app.js"></script>
 </body>
 </html>

@@ -41,7 +41,7 @@ function fixture(attachments=false){
 
 test('a multipart final reply recalls only its queue notice after the last part is acknowledged',async t=>{
   const f=fixture(),last=deferred<string>();t.after(()=>f.close());
-  f.setResult({status:'completed',text:'A'.repeat(3500)});
+  f.setResult({status:'completed',text:'A'.repeat(6001)});
   let replies=0;f.setSend(async(kind)=>kind==='receipt'?'101':++replies===3?last.promise:String(200+replies));
   const message=incoming('1');await f.coordinator.receive(message);await until(()=>replies===3);
   assert.equal(f.store.list()[0].status,'completed','Model completion alone must not recall the notice');

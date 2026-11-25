@@ -906,3 +906,12 @@ export function sessionKey(route: Route): string {
 export function messageKey(message: IncomingMessage): string {
   return [message.selfId,message.kind,message.groupId || '',message.userId,message.messageId].join(':');
 }
+export function taskMessageId(task: Pick<Task, 'source' | 'route' | 'dedupe_key'>): string | undefined {
+  if (task.source !== 'qq') return undefined;
+  // The durable dedupe key already stores the triggering ID, including for pre-existing tasks.
+  // reply_to_id instead identifies history quoted by the user and must not be used for delivery.
+  const prefix = messageKey({...task.route,messageId:'',text:'',segments:[]});
+  if (!task.dedupe_key.startsWith(prefix)) return undefined;
+  const id = task.dedupe_key.slice(prefix.length);
+  return /^-?[1-9]\d{0,19}$/.test(id) ? id : undefined;
+}

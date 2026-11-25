@@ -1,6 +1,8 @@
+export const DEFAULT_REPLY_TEXT_LIMIT = 3000;
+
 /** The first part can share a QQ message with earlier text or images. An empty
  * first part means the next intact unit belongs in a fresh message. */
-export function splitReplyText(text:string, limit = 1400, firstRoom = limit, literals:ReadonlySet<string> = new Set()): string[] {
+export function splitReplyText(text:string, limit = DEFAULT_REPLY_TEXT_LIMIT, firstRoom = limit, literals:ReadonlySet<string> = new Set()): string[] {
   if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('Invalid reply length');
   const chars = Array.from(text);
   if (chars.length <= firstRoom) return [text];

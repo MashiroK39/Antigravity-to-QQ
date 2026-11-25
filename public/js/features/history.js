@@ -270,6 +270,7 @@ export function createHistory(context) {
         $('tasks').replaceChildren();
         for (const t of historyTasks) {
             const box = elem('div', '', 'task');
+            box.dataset.status = t.status || '';
             box.append(uiElem('div', '{date}（北京时间） · {id} · {source} · {status}', 'meta', { date: historyTimeFormat.format(new Date(t.created_at)), id: t.id.slice(0, 8), source: t.source, status: () => uiTranslate(names[t.status] || t.status) }), elem('pre', t.prompt));
             if (t.persona_rule)
                 box.append(uiElem('p', '本轮人设：{name} · 版本 {version}', 'meta', { name: t.persona_rule.name, version: t.persona_rule.version }));

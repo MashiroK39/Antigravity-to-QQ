@@ -36,6 +36,46 @@ async function setup(timeout = 500, pacing?: SendPacerOptions) {
   };
 }
 
+test('native group quotes precede text and images, preserve negative IDs and stay on the receiving account', async t => {
+  const f=await setup(500,{interval:()=>0});t.after(()=>f.close());
+  const ws=await f.connect(),other=await f.connect('Universal','54321'),requests:any[]=[],otherRequests:any[]=[];
+  other.on('message',raw=>otherRequests.push(JSON.parse(raw.toString())));
+  ws.on('message',raw=>{const req=JSON.parse(raw.toString());requests.push(req);ws.send(JSON.stringify({status:'ok',retcode:0,echo:req.echo,data:{message_id:requests.length}}));});
+  const group={...route,kind:'group' as const,groupId:'43210'},options={quoteMessageId:'-42'};
+  let dispatched=false;
+  await f.server.send(group,'answer [CQ:reply,id=999]',{...options,onDispatch:()=>{dispatched=true;}});
+  await f.server.sendFormulaMessage(group,[{text:'before'},{png:Buffer.from('png')},{text:'after'}],options);
+  await f.server.sendImage(group,resolve('only-test/image.png'),options);
+  assert.equal(dispatched,true);assert.equal(otherRequests.length,0);
+  for(const req of requests){
+    assert.equal(req.action,'send_group_msg');assert.equal(req.params.group_id,43210);
+    assert.deepEqual(req.params.message[0],{type:'reply',data:{id:'-42'}});
+    assert.equal(req.params.message.filter((part:any)=>part.type==='reply').length,1);
+  }
+  assert.deepEqual(requests[0].params.message[1],{type:'text',data:{text:'answer [CQ:reply,id=999]'}});
+  assert.deepEqual(requests[1].params.message.slice(1),[{type:'text',data:{text:'before'}},{type:'image',data:{file:'base64://cG5n'}},{type:'text',data:{text:'after'}}]);
+  assert.deepEqual(requests[2].params.message[1],{type:'image',data:{file:pathToFileURL(resolve('only-test/image.png')).href}});
+  await f.server.send(route,'private',options);
+  await f.server.send(group,'unquoted');
+  assert.deepEqual(requests[3].params.message,[{type:'text',data:{text:'private'}}]);
+  assert.deepEqual(requests[4].params.message,[{type:'text',data:{text:'unquoted'}}]);
+});
+
+test('invalid group quote IDs are rejected before dispatch; a rejected quote is never resent without its reference', async t => {
+  const f=await setup(500,{interval:()=>0});t.after(()=>f.close());
+  const ws=await f.connect(),requests:any[]=[];
+  ws.on('message',raw=>{const req=JSON.parse(raw.toString());requests.push(req);ws.send(JSON.stringify({status:'failed',retcode:100,echo:req.echo,data:null}));});
+  const group={...route,kind:'group' as const,groupId:'43210'};
+  for(const id of ['', '0','-0','01',' 12','12:34','1][CQ:at,qq=all]','1'.repeat(21)])
+    await assert.rejects(f.server.send(group,'never sent',{quoteMessageId:id}),/引用.*ID/);
+  await assert.rejects(f.server.sendFormulaMessage(group,[{png:Buffer.from('png')}],{quoteMessageId:'0'}),/引用.*ID/);
+  await assert.rejects(f.server.sendImage(group,resolve('only-test/image.png'),{quoteMessageId:'0'}),/引用.*ID/);
+  assert.equal(requests.length,0);assert.equal(f.server.getStatus().pendingRequests,0);
+  await assert.rejects(f.server.send(group,'answer',{quoteMessageId:'123456'}));
+  assert.equal(requests.length,1);assert.equal(requests[0].params.message[0].data.id,'123456');
+  assert.equal(f.server.getStatus().pendingRequests,0);
+});
+
 test('text, image, rendered blocks and files share one account send queue with independent API reads',async t=>{
   let clock=0;const waits:number[]=[],actions:string[]=[];
   const f=await setup(80,{now:()=>clock,interval:()=>731,sleep:async ms=>{waits.push(ms);clock+=ms;}});t.after(()=>f.close());

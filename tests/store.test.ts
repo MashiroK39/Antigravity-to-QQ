@@ -4,12 +4,26 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { Store, messageKey, sessionKey } from '../src/store.js';
+import { Store, messageKey, taskMessageId, sessionKey } from '../src/store.js';
 import type { DesktopImage, IncomingMessage } from '../src/types.js';
 
 function message(id: string, overrides: Partial<IncomingMessage> = {}): IncomingMessage {
   return { selfId: '12345', kind: 'private', userId: '67890', messageId: id, text: `prompt ${id}`, segments: [], ...overrides };
 }
+
+test('the triggering QQ message ID survives restart and never comes from the quoted history or another route', t => {
+  const directory=mkdtempSync(join(tmpdir(),'agy-reply-target-')),path=join(directory,'bridge.sqlite');
+  let store=new Store(path);t.after(()=>{store.close();rmSync(directory,{recursive:true,force:true});});
+  const task=store.enqueue(message('-42',{kind:'group',groupId:'55555',replyToId:'19'}))!;
+  store.close();store=new Store(path);
+  const saved=store.get(task.id)!;
+  assert.equal(saved.reply_to_id,'19');assert.equal(taskMessageId(saved),'-42');
+  for(const route of [{...saved.route,selfId:'99999'},{...saved.route,groupId:'66666'},{...saved.route,userId:'88888'},{...saved.route,kind:'private' as const,groupId:undefined}])
+    assert.equal(taskMessageId({...saved,route}),undefined);
+  assert.equal(taskMessageId({...saved,source:'local'}),undefined);
+  for(const id of ['0','-0','abc','42:99','42\n','1'.repeat(21)])
+    assert.equal(taskMessageId({...saved,dedupe_key:messageKey(message(id,saved.route))}),undefined);
+});
 
 test('store deduplicates message identity while preserving account, sender and group boundaries', t => {
   const store = new Store(':memory:');

@@ -8,7 +8,7 @@ import {APPROVAL_USAGE,approvalCommand,permissionForDecision,approvalLabels} fro
 import { GROUP_APPROVAL_DISABLED, GROUP_TOOL_DENIED } from './group-guard-policy.js';
 import type {Locator} from './desktop.js';
 
-type Hooks={available:()=>boolean;authorized:(route:Route)=>boolean;send:(route:Route,text:string)=>Promise<void>;
+type Hooks={available:()=>boolean;authorized:(route:Route)=>boolean;send:(route:Route,text:string,task?:QuestionRun['task'])=>Promise<void>;
   finish:(run:QuestionRun,snapshot:QuestionRunSnapshot)=>Promise<void>;error:(error:unknown)=>void;now?:()=>number;
   activity?:(task:QuestionRun['task'],active:boolean)=>void;resolveBase?:(binding:QuestionRun['binding'])=>Promise<Locator>};
 export class QuestionRelay {
@@ -63,7 +63,7 @@ export class QuestionRelay {
     return rows.join('\n');
   }
   async notify(saved:SavedQuestion,run:QuestionRun):Promise<void>{
-    if(!this.stopping&&this.hooks.available()&&this.store.claimQuestionNotice(saved.id))await this.hooks.send(run.task.route,this.format(saved,run));
+    if(!this.stopping&&this.hooks.available()&&this.store.claimQuestionNotice(saved.id))await this.hooks.send(run.task.route,this.format(saved,run),run.task);
   }
   private formatApproval(saved:SavedApproval,run:QuestionRun):string{
     const a=saved.approval;
@@ -105,7 +105,7 @@ export class QuestionRelay {
       }
       return;
     }
-    if(!this.stopping&&this.hooks.available()&&this.store.claimApprovalNotice(saved.id))await this.hooks.send(run.task.route,this.formatApproval(saved,run));
+    if(!this.stopping&&this.hooks.available()&&this.store.claimApprovalNotice(saved.id))await this.hooks.send(run.task.route,this.formatApproval(saved,run),run.task);
   }
   poll():Promise<void>{
     if(this.polling)return this.polling;
@@ -147,7 +147,7 @@ export class QuestionRelay {
             this.hooks.activity?.(run.task,false);
             this.store.closeQuestionRun(run.task.id);
             this.store.update(run.task.id,'uncertain',undefined,'交互处理后未能在时限内确认本轮完成，请核对桌面；不会重发原消息、答案或审批。');
-            await this.hooks.send(run.task.route,'Antigravity 交互处理后的任务状态待核对，请查看桌面和管理页；不会自动重发。');
+            await this.hooks.send(run.task.route,'Antigravity 交互处理后的任务状态待核对，请查看桌面和管理页；不会自动重发。',run.task);
           }
         }catch(error){
           this.hooks.activity?.(run.task,false);

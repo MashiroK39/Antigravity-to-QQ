@@ -12,6 +12,7 @@ import { SendPacer, type SendPacerOptions } from './send-pacer.js';
 import type { RecallOptions } from './receipt-notices.js';
 
 export type OneBotOptions = { host: string; port: number; token: string; requestTimeoutMs?: number };
+export type SendOptions = { onDispatch?: (connectionId: string) => void; quoteMessageId?: string };
 export type UnsupportedMessage = Route & { messageId: string; segments: unknown[]; types: string[]; reason: string; mentioned?: boolean };
 type Role = 'universal' | 'event' | 'api';
 type Connection = { id: string; selfId: string; role: Role; connectedAt: string; socket: WebSocket };
@@ -233,9 +234,9 @@ export class OneBotServer extends EventEmitter {
     };
   }
 
-  async send(route: Route, text: string, options?:{onDispatch?:(connectionId:string)=>void}): Promise<string> {
+  async send(route: Route, text: string, options?: SendOptions): Promise<string> {
     if (typeof text !== 'string' || !text.trim()) throw new Error('Cannot send an empty QQ message.');
-    return this.sendSegments(route, [{ type: 'text', data: { text } }],options?.onDispatch);
+    return this.sendSegments(route, [{ type: 'text', data: { text } }],options);
   }
 
   async deleteMessage(route:Route,id:string,options?:RecallOptions):Promise<void> {
@@ -260,10 +261,10 @@ export class OneBotServer extends EventEmitter {
     });
   }
 
-  async sendImage(route: Route, filePath: string): Promise<string> {
+  async sendImage(route: Route, filePath: string, options?: SendOptions): Promise<string> {
     if (!metadata(filePath, 32_767) || !isAbsolute(filePath)) throw new Error('QQ output image requires an absolute validated local file path.');
     // The media layer validates file contents and the allowed directory first.
-    return this.sendSegments(route, [{ type: 'image', data: { file: pathToFileURL(filePath).href } }]);
+    return this.sendSegments(route, [{ type: 'image', data: { file: pathToFileURL(filePath).href } }],options);
   }
   async setInputStatus(route:Route,typing:boolean):Promise<void> {
     if(route.kind!=='private'||typeof typing!=='boolean')throw new Error('输入状态只支持私聊。');
@@ -305,10 +306,10 @@ export class OneBotServer extends EventEmitter {
     }));
   }
 
-  sendFormulaMessage(route: Route, segments: ReplySegment[]): Promise<string> {
+  sendFormulaMessage(route: Route, segments: ReplySegment[], options?: SendOptions): Promise<string> {
     return this.sendSegments(route, segments.map(segment => 'text' in segment
       ? {type: 'text', data: {text: segment.text}}
-      : {type: 'image', data: {file: 'base64://' + segment.png.toString('base64')}}));
+      : {type: 'image', data: {file: 'base64://' + segment.png.toString('base64')}}),options);
   }
 
   async getQuotedMessage(route: Route, id: string, signal?: AbortSignal): Promise<QuotedMessage> {
@@ -357,7 +358,12 @@ export class OneBotServer extends EventEmitter {
     return connection;
   }
 
-  private async sendSegments(route: Route, message: Segment[], onDispatch?:(connectionId:string)=>void): Promise<string> {
+  private async sendSegments(route: Route, message: Segment[], options?: SendOptions): Promise<string> {
+    // Keep reply metadata separate from model text; QQ requires the native reply segment first.
+    if (route.kind === 'group' && options?.quoteMessageId !== undefined) {
+      if (!validReplyId(options.quoteMessageId)) throw new Error('QQ 回复引用的消息 ID 无效，未发送消息。');
+      message = [{type:'reply',data:{id:options.quoteMessageId}},...message];
+    }
     const echo = randomUUID();
     const payload = JSON.stringify({
       action: route.kind === 'group' ? 'send_group_msg' : 'send_private_msg',
@@ -368,7 +374,7 @@ export class OneBotServer extends EventEmitter {
       echo,
     });
     return this.pacedSend(route,connection=>new Promise<string>((resolve, reject) => {
-      onDispatch?.(connection.id);
+      options?.onDispatch?.(connection.id);
       const timer = setTimeout(() => this.rejectPending(echo, new Error('OneBot send timed out; delivery is unknown. Do not retry automatically.')), this.options.requestTimeoutMs);
       this.pending.set(echo, { kind: 'send', connectionId: connection.id, timer, resolve, reject });
       connection.socket.send(payload, error => {

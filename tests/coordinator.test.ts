@@ -342,7 +342,7 @@ test('failed desktop stop keeps an uncertainty blocker and does not launch queue
 
 test('ambiguous QQ send persists outbox state, stops remaining chunks and never reruns the agent', async t => {
   const f = fixture(); t.after(() => f.close());
-  f.desktop.handler = async () => ({ status: 'completed', text: '😀'.repeat(3000) });
+  f.desktop.handler = async () => ({ status: 'completed', text: '😀'.repeat(6001) });
   f.qq.handler = async (_route, text) => {
     if (text.startsWith('(2/3)')) throw new Error('delivery is unknown');
     return 'sent';
@@ -381,7 +381,10 @@ test('splitText preserves Unicode code points and complete content', () => {
   const input = 'A😀𠮷中e\u0301'.repeat(600);
   const parts = splitText(input);
   assert.equal(parts.join(''), input);
-  assert.ok(parts.every(part => Array.from(part).length <= 1400));
+  assert.ok(parts.every(part => Array.from(part).length <= 3000));
+  assert.equal(parts.length, 2);
+  assert.deepEqual(splitText('中'.repeat(3000)), ['中'.repeat(3000)]);
+  assert.deepEqual(splitText('中'.repeat(3001)), ['中'.repeat(3000), '中']);
   assert.ok(parts.every(part => !/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/.test(part)));
   assert.deepEqual(splitText(''), ['（本轮没有文本回复）']);
 });
