@@ -49,7 +49,7 @@ function dashboard(options: { savedLanguage?: string; storageFailure?: 'read' | 
     (window as any).fetch = async (url: string, init: RequestInit = {}) => {
       requests.push({ url, method: init.method || 'GET' }); assert.equal((init.headers as Record<string, string>).Authorization, 'Bearer language-fixture');
       let value: unknown;
-      if (url === '/api/status') value = state;
+      if (url === '/api/status/summary') value = state;
       else if (url.startsWith('/api/tasks?')) {
         const query = new URL(url, 'http://127.0.0.1').searchParams, page = Number(query.get('page'));
         value = { date: query.get('date'), timeZone: 'Asia/Shanghai', page, pageSize: 50, total: tasks.length, totalPages: Math.max(1, Math.ceil(tasks.length / 50)), tasks: tasks.slice((page - 1) * 50, page * 50) };

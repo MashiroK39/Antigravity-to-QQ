@@ -25,7 +25,7 @@ function dashboard(options: { personas?: any[]; sessions?: any[]; histories?: an
       assert.equal((init.headers as Record<string, string>).Authorization, 'Bearer persona-fixture');
       const request = { url, method: init.method || 'GET', body: init.body ? JSON.parse(String(init.body)) : undefined }; requests.push(request);
       const override = options.handle?.(request); if (override !== undefined) return await override;
-      if (url === '/api/status') return queuedStatuses.length ? await queuedStatuses.shift()! : json(state);
+      if (url === '/api/status/summary') return queuedStatuses.length ? await queuedStatuses.shift()! : json(state);
       if (url === '/api/sessions/conversations') return json({histories:options.histories ?? []});
       if (url.startsWith('/api/tasks?')) return json(taskHistoryFixture(url, []));
       if (url === '/api/media-cache') return json({ bytes: 0, fileCount: 0, taskCount: 0, protectedTaskCount: 0, unmanagedDirectories: 0, skippedDirectories: 0, running: false });

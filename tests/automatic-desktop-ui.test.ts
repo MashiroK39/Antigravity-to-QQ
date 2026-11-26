@@ -24,7 +24,7 @@ function dashboard() {
       requests.push({url,method:init.method||'GET',body:init.body as string|undefined});
       assert.equal((init.headers as Record<string,string>).Authorization,'Bearer automatic-window-fixture');
       let value:unknown;
-      if(url==='/api/status')value=state;
+      if(url==='/api/status/summary')value=state;
       else if(url.startsWith('/api/tasks?'))value=taskHistoryFixture(url);
       else if(url==='/api/media-cache')value={bytes:0,fileCount:0,taskCount:0,protectedTaskCount:0,running:false};
       else if(url==='/api/generation-options'&&init.method==='POST'){assert.deepEqual(JSON.parse(String(init.body)),{});value=catalog;}

@@ -21,7 +21,7 @@ function dashboard(reply:(signal:AbortSignal)=>Promise<Response>=async()=>respon
     (window as any).fetch=async(url:string,init:RequestInit={})=>{
       assert.equal((init.headers as any).Authorization,'Bearer backup-fixture');requests.push({url,method:init.method??'GET',signal:init.signal as AbortSignal});
       if(url==='/api/backups/database'){assert.equal(init.method,'POST');assert.equal(init.body,'{}');return reply(init.signal as AbortSignal);}
-      const value=url==='/api/status'?state:url.startsWith('/api/tasks?')?taskHistoryFixture(url,[]):{bytes:0,fileCount:0,taskCount:0,protectedTaskCount:0,unmanagedDirectories:0,skippedDirectories:0,running:false};
+      const value=url==='/api/status/summary'?state:url.startsWith('/api/tasks?')?taskHistoryFixture(url,[]):{bytes:0,fileCount:0,taskCount:0,protectedTaskCount:0,unmanagedDirectories:0,skippedDirectories:0,running:false};
       return {ok:true,json:async()=>structuredClone(value)};
     };
   }});

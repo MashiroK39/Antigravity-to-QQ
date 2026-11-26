@@ -39,7 +39,7 @@ function dashboard(options: { handle?: (request: Request) => Reply | Promise<Rep
         const request = { url: String(url), method: init.method || 'GET', body: init.body === undefined ? undefined : JSON.parse(String(init.body)), signal: init.signal || undefined };
         requests.push(request);
         const override = options.handle?.(request); if (override !== undefined) return await override;
-        if (url === '/api/status') return json(status);
+        if (url === '/api/status/summary') return json(status);
         if (url.startsWith('/api/tasks?')) return json(taskHistoryFixture(url,status.tasks));
         if (url === '/api/media-cache') return json(stats);
         if (url === '/api/settings') { status.config.mediaRetention = request.body.mediaRetention; return json({ ok: true }); }
@@ -161,7 +161,8 @@ test('expired cleanup uses preview retention days and serializes preview and cle
     assert.equal(h.button('refresh-media-cache').disabled, true);
     pendingCleanup.resolve(json(h.result));
     await eventually(() => !h.button('cleanup-media-all').disabled, 'cleanup should restore buttons');
-    assert.ok(h.calls('status').length >= 2, 'cleanup must refresh task records');
+    assert.ok(h.calls('status/summary').length >= 2, 'cleanup must refresh global controls');
+    assert.ok(h.requests.filter(request=>request.url.startsWith('/api/tasks?')).length>=2, 'cleanup must refresh task records');
     assert.ok(h.calls('media-cache').length >= 2, 'cleanup must refresh storage statistics');
     assert.equal(h.input('media-retention-days').value, '7', 'manual cleanup must preserve an unsaved retention draft');
   } finally { pendingPreview.resolve(json(h.plan)); pendingCleanup.resolve(json(h.result)); h.dom.window.close(); }

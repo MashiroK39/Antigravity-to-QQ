@@ -23,7 +23,7 @@ export function createDashboard() {
     let initialized = false;
     const globallyUnfinished = (includeSending = false) => typeof state.current?.bridge.hasUnfinishedTasks === 'boolean' ? state.current.bridge.hasUnfinishedTasks : (state.current?.tasks || []).some(t => ['queued', 'running', 'waiting', 'uncertain'].includes(t.status) || (includeSending && (t.deliveries || []).some(d => d.status === 'sending')));
     async function refresh(includeHistory = true, forceHistory = false) {
-        const version = state.version, next = await api('status');
+        const version = state.version, next = await api('status/summary');
         if (version !== state.version)
             return;
         state.current = next;
@@ -56,7 +56,6 @@ export function createDashboard() {
         context.sessions.renderSessions();
         if (!$('qq-sessions').hidden)
             void context.sessions.refreshPrivateHistories();
-        context.history.renderTasks();
         if (includeHistory)
             await context.history.refreshHistory(forceHistory);
     }

@@ -37,7 +37,7 @@ function dashboard(options: { connected?: boolean; logoutAvailable?: boolean; de
       (window as any).fetch = async (url: string, init: any) => {
         assert.equal(init.headers.Authorization, 'Bearer logout-ui-token');
         requests.push({ url, method: init.method || 'GET', ...(init.body ? { body: JSON.parse(init.body) } : {}) });
-        if (url === '/api/status') return response(200, queuedStatuses.length ? await queuedStatuses.shift()! : state);
+        if (url === '/api/status/summary') return response(200, queuedStatuses.length ? await queuedStatuses.shift()! : state);
         if (url.startsWith('/api/tasks?')) return response(200,taskHistoryFixture(url,state.tasks));
         if (url === '/api/qq/logout') { const result = await logoutHandler(); return response(result.status, result.body); }
         if (url === '/api/qq/refresh') {const result=await refreshHandler();return response(result.status,result.body);}

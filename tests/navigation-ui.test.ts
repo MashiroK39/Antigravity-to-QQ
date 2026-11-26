@@ -27,7 +27,7 @@ function dashboard(options: { savedPanel?: string; unavailableStorage?: 'read' |
       assert.equal(init.method || 'GET', 'GET', 'navigation must not submit settings, model tasks, QQ actions or deletion requests');
       assert.equal((init.headers as Record<string, string>).Authorization, 'Bearer navigation-test-token');
       let value: unknown;
-      if (url === '/api/status') value = status;
+      if (url === '/api/status/summary') value = status;
       else if (url.startsWith('/api/tasks?')) value = taskHistoryFixture(url, tasks);
       else if (url === '/api/media-cache') value = { bytes: 0, fileCount: 0, taskCount: 0, protectedTaskCount: 0, unmanagedDirectories: 0, skippedDirectories: 0, running: false };
       else throw Error('Unexpected navigation fixture request: ' + url);

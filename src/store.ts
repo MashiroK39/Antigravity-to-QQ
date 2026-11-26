@@ -624,9 +624,20 @@ export class Store {
     return this.approvalAudit(taskId).filter(row=>identities.has(JSON.stringify(row.approval)));
   }
   approvalAudit(taskId:string):SavedApproval[]{
-    return this.db.prepare('SELECT * FROM approvals WHERE task_id=? ORDER BY id').all(taskId).map(row=>({id:Number(row.id),taskId:String(row.task_id),approval:JSON.parse(String(row.approval)),
+    return this.approvalAuditForTasks([taskId]).get(taskId)??[];
+  }
+  /** One indexed query for all visible tasks; JSON binding avoids SQL parameter-count limits. */
+  approvalAuditForTasks(taskIds:readonly string[]):Map<string,SavedApproval[]>{
+    const result=new Map<string,SavedApproval[]>();if(!taskIds.length)return result;
+    const rows=this.db.prepare('SELECT * FROM approvals WHERE task_id IN (SELECT value FROM json_each(?)) ORDER BY task_id,id').all(JSON.stringify([...new Set(taskIds)]));
+    for(const row of rows){
+      const taskId=String(row.task_id),entries=result.get(taskId)??[];
+      entries.push({id:Number(row.id),taskId,approval:JSON.parse(String(row.approval)),
       status:row.status as SavedApproval['status'],notified:!!row.notified,actorId:row.actor_id==null?null:String(row.actor_id),decision:row.decision==null?null:JSON.parse(String(row.decision)),
-      decidedAt:row.decided_at==null?null:Number(row.decided_at),createdAt:Number(row.created_at),updatedAt:Number(row.updated_at),outcome:row.outcome as SavedApproval['outcome']}));
+      decidedAt:row.decided_at==null?null:Number(row.decided_at),createdAt:Number(row.created_at),updatedAt:Number(row.updated_at),outcome:row.outcome as SavedApproval['outcome']});
+      result.set(taskId,entries);
+    }
+    return result;
   }
   claimApprovalNotice(id:number):boolean{return !!this.db.prepare('UPDATE approvals SET notified=1 WHERE id=? AND notified=0').run(id).changes;}
   claimApprovalSubmit(id:number,actorId:string,decision:ApprovalDecision):boolean{
@@ -809,14 +820,22 @@ export class Store {
   }
   deliveryDone(id: string, messageId: string): void { this.db.prepare("UPDATE deliveries SET status='sent',message_id=? WHERE id=?").run(messageId,id); }
   deliveryFailed(id: string, error: string): void { this.db.prepare("UPDATE deliveries SET status='uncertain',error=? WHERE id=?").run(error,id); }
-  deliveries(taskId: string): unknown[] { return this.db.prepare('SELECT part,status,message_id,error,image,file FROM deliveries WHERE task_id=? ORDER BY part').all(taskId).map(row=>{
+  deliveries(taskId: string): unknown[] { return this.deliveriesForTasks([taskId]).get(taskId)??[]; }
+  deliveriesForTasks(taskIds:readonly string[]):Map<string,unknown[]>{
+    const result=new Map<string,unknown[]>();if(!taskIds.length)return result;
+    const rows=this.db.prepare('SELECT task_id,part,status,message_id,error,image,file FROM deliveries WHERE task_id IN (SELECT value FROM json_each(?)) ORDER BY task_id,part').all(JSON.stringify([...new Set(taskIds)]));
+    for(const row of rows){
+      const taskId=String(row.task_id),entries=result.get(taskId)??[];entries.push(this.deliveryMetadata(row));result.set(taskId,entries);
+    }
+    return result;
+  }
+  private deliveryMetadata(row:Record<string,unknown>):unknown {
     if(row.file){const {name,size,sha256}=JSON.parse(String(row.file)) as TaskFile;return {part:row.part,status:row.status,message_id:row.message_id,error:row.error,kind:'file',file:{name,size,sha256}};}
-    delete row.file;
-    const {image,...rest}=row as {part:number;status:string;message_id:string|null;error:string|null;image:string|null};
+    const {task_id,file,image,...rest}=row;
     if(!image)return rest;
-    const {name,mimeType,sha256,size}=JSON.parse(image) as DesktopImage;
+    const {name,mimeType,sha256,size}=JSON.parse(String(image)) as DesktopImage;
     return {...rest,kind:'image',image:{name,mimeType,sha256,size}};
-  }); }
+  }
   groupGuardTicket(taskId:string):string {
     const task=this.get(taskId);
     if(task?.source!=='qq'||task.route.kind!=='group')throw Error('仅群聊任务可创建工具保护标识。');

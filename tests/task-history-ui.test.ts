@@ -40,7 +40,11 @@ function dashboard(options: { days?: Record<string, any[]>; now?: number; handle
       const request: Request = { url, method: init.method || 'GET', ...(init.body ? { body: JSON.parse(String(init.body)) } : {}), signal: init.signal || undefined };
       requests.push(request);
       const override = options.handle?.(request); if (override !== undefined) return await override;
-      if (url === '/api/status') return json(status);
+      if (url === '/api/status/summary') {
+        // Also exercise the retained fallback when an old response contains tasks instead of the global flag.
+        if(typeof status.bridge.hasUnfinishedTasks!=='boolean')return json(status);
+        const {tasks,...summary}=status;return json(summary);
+      }
       if (url === '/api/media-cache') return json({ bytes: 0, fileCount: 0, taskCount: 0, protectedTaskCount: 0, unmanagedDirectories: 0, skippedDirectories: 0, running: false });
       if (url.startsWith('/api/tasks?')) {
         const query = new URL(url, 'http://127.0.0.1').searchParams, date = query.get('date')!, requestedPage = Number(query.get('page'));
@@ -65,6 +69,8 @@ test('history defaults to the Beijing date, uses its own endpoint and displays c
   const h = dashboard({ days: { [firstDay]: [item] } });
   try {
     await h.ready();
+    assert.ok(h.requests.some(request=>request.url==='/api/status/summary'));
+    assert.equal(h.requests.some(request=>request.url==='/api/status'),false,'Dashboard polling must not request legacy recent task bodies');
     assert.equal(h.input('history-date').value, firstDay, 'UTC is still the previous day');
     assert.equal(h.taskRequests()[0].url, '/api/tasks?date=2026-11-16&page=1');
     assert.match(h.element('history-summary').textContent!, /2026-11-16.*北京时间.*跟随今天.*第 1 \/ 1 页.*共 1 条/);
@@ -241,4 +247,55 @@ test('file, web, browser, download and MCP permission history keeps raw targets 
     english.forEach(label=>assert.ok(h.element('tasks').textContent!.includes(label),label));assert.match(h.element('tasks').textContent!,/Request: Public description/);assert.match(h.element('tasks').textContent!,/Reason: Public reason/);
     assert.equal(h.requests.some(r=>r.method==='POST'),false);
   } finally {h.dom.window.close();}
+});
+
+test('unchanged history polling preserves nodes, collapsed replies, text selection and scroll without content mutations',async()=>{
+  const h=dashboard();try{
+    await h.ready();const root=h.element('tasks'),card=root.firstElementChild!,reply=card.querySelector('details')!,text=reply.querySelector('pre')!.firstChild!;
+    reply.open=false;root.scrollTop=77;
+    const selection=h.dom.window.getSelection()!,range=h.dom.window.document.createRange();range.setStart(text,0);range.setEnd(text,5);selection.addRange(range);
+    const records:MutationRecord[]=[];const observer=new h.dom.window.MutationObserver(changes=>records.push(...changes));observer.observe(root,{childList:true,characterData:true,subtree:true});
+    for(let i=0;i<3;i++)await h.poll();await delay(5);observer.disconnect();
+    assert.equal(root.firstElementChild,card);assert.equal(card.querySelector('details'),reply);assert.equal(reply.open,false);
+    assert.equal(selection.anchorNode,text);assert.equal(selection.toString(),'Reply');assert.equal(root.scrollTop,77);assert.deepEqual(records,[]);
+  }finally{h.dom.window.close();}
+});
+
+test('status and delivery updates and a newly inserted task preserve existing reply and prompt text nodes',async()=>{
+  const current=task('stable',firstDay,'running'),h=dashboard({days:{[firstDay]:[current]}});try{
+    await h.ready();const root=h.element('tasks'),card=root.firstElementChild!,prompt=card.querySelector('pre')!.firstChild!,reply=card.querySelector('details')!,text=reply.querySelector('pre')!.firstChild!;
+    reply.open=false;const selection=h.dom.window.getSelection()!,range=h.dom.window.document.createRange();range.selectNodeContents(text);selection.addRange(range);
+    current.status='uncertain';current.deliveries=[{part:0,status:'uncertain',error:'Receipt unknown'}];h.days[firstDay].unshift(task('new-first'));
+    await h.poll();assert.equal(root.children[1],card);assert.equal(card.querySelector('pre')!.firstChild,prompt);assert.equal(reply.querySelector('pre')!.firstChild,text);
+    assert.equal(reply.open,false);assert.equal(selection.toString(),'Reply stable');assert.equal(selection.anchorNode,text);
+    assert.match(card.textContent!,/待核对/);assert.match(card.textContent!,/Receipt unknown/);assert.match(card.querySelector('button')!.textContent!,/标记已处理/);
+    current.status='completed';current.deliveries=[{part:0,status:'sent',message_id:'receipt'}];await h.poll();
+    assert.equal(card.querySelector('button'),null);assert.doesNotMatch(card.textContent!,/Receipt unknown/);assert.equal(card.querySelector('details'),reply);assert.equal(reply.open,false);
+  }finally{h.dom.window.close();}
+});
+
+test('changed reply and approval metadata update independently and preserve their current disclosure state',async()=>{
+  const current={...task('changes'),approvals:[{id:1,status:'pending',outcome:null as string|null,approval:{command:'Get-Date',scopes:['once'],rule:'command(Get-Date)'}}]},h=dashboard({days:{[firstDay]:[current]}});try{
+    await h.ready();const card=h.element('tasks').firstElementChild!,audit=card.querySelector<HTMLDetailsElement>('.approval-audit')!,reply=card.querySelector<HTMLDetailsElement>('details:not(.approval-audit)')!;
+    audit.open=true;reply.open=false;
+    current.result='New answer';current.approvals[0].status='submitted';current.approvals[0].outcome='submitted';await h.poll();
+    assert.equal(card.querySelector('details:not(.approval-audit)'),reply);assert.equal(reply.open,false);assert.equal(reply.querySelector('pre')!.textContent,'New answer');
+    const nextAudit=card.querySelector<HTMLDetailsElement>('.approval-audit')!;assert.equal(nextAudit.open,true);assert.match(nextAudit.textContent!,/提交已确认/);
+    const raw=reply.querySelector('pre')!.firstChild;const language=h.input('ui-language');language.value='en';language.dispatchEvent(new h.dom.window.Event('change'));
+    await h.poll();assert.equal(reply.querySelector('pre')!.firstChild,raw);assert.equal(reply.open,false);assert.equal(nextAudit.open,true);
+    assert.equal(reply.querySelector('pre')!.textContent,'New answer');assert.match(reply.querySelector('summary')!.textContent!,/Reply/);
+  }finally{h.dom.window.close();}
+});
+
+test('loaded image nodes survive polling and status updates while cleaned or changed media revoke old previews',async()=>{
+  const current=task('image-stable');current.attachments=[{name:'fixture.png',mimeType:'image/png',sha256:'a'.repeat(64),size:3}];
+  const h=dashboard({days:{[firstDay]:[current]}});try{
+    await h.ready();await h.dom.window.eval("__dashboard.history.loadTaskImages('image-stable','input')");
+    const card=h.element('tasks').firstElementChild!,image=card.querySelector('img')!,reply=card.querySelector('details')!;reply.open=false;
+    for(let i=0;i<3;i++){current.status=i%2?'completed':'running';await h.poll();assert.equal(card.querySelector('img'),image);}
+    assert.deepEqual(h.revoked,[]);assert.equal(h.created.length,1);assert.equal(reply.open,false);
+    current.attachments[0].sha256='b'.repeat(64);await h.poll();assert.deepEqual(h.revoked,h.created);assert.equal(card.querySelector('img'),null);
+    await h.dom.window.eval("__dashboard.history.loadTaskImages('image-stable','input')");assert.equal(h.created.length,2);
+    (current as any).media_cleaned_at=Date.now();await h.poll();assert.deepEqual(h.revoked,h.created);assert.equal(card.querySelector('.task-images'),null);assert.match(card.textContent!,/图片缓存已清理/);assert.equal(card.querySelector('details'),reply);
+  }finally{h.dom.window.close();}
 });

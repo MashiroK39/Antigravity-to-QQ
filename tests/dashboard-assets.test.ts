@@ -104,9 +104,9 @@ test('native browser modules initialize once, preserve drafts and language, and 
   assert.equal(await page.locator('#persona').inputValue(),'Native module unsaved draft');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.equal(await page.locator('#admins').inputValue(),'123456789，234567890');
-  const statusBefore=requests.filter(request=>request==='GET /api/status').length;
+  const statusBefore=requests.filter(request=>request==='GET /api/status/summary').length;
   await page.waitForTimeout(3250);
-  assert.equal(requests.filter(request=>request==='GET /api/status').length,statusBefore+1,'Only the app entry owns the three-second poll');
+  assert.equal(requests.filter(request=>request==='GET /api/status/summary').length,statusBefore+1,'Only the app entry owns the three-second poll');
   await page.locator('[data-panel="access-settings"]').click();await page.locator('#save').click();
   await page.waitForFunction(()=>document.querySelector('#notice')?.textContent==='Done');
   assert.deepEqual(f.config.adminUserIds,['123456789','234567890']);
@@ -118,4 +118,27 @@ test('native browser modules initialize once, preserve drafts and language, and 
   assert.equal(await page.locator('#ui-language').inputValue(),'en');
   assert.equal(await page.evaluate(()=>['api','refresh','uiText','uiTranslate'].some(name=>typeof (window as any)[name]==='function')||'__dashboard' in window),false,'Production code must not publish test hooks or module internals as window globals');
   assert.deepEqual(errors,[]);assert.equal(f.store.list().length,0,'Frontend validation must not create model tasks');
+});
+
+test('native browser keeps task nodes, collapsed reply, selection and scroll through three history refreshes',async t=>{
+  let browser:Browser|undefined;
+  for(const channel of process.platform==='win32'?['msedge','chrome']:['chrome',undefined]){try{browser=await chromium.launch({channel,headless:true,timeout:8000});break;}catch{}}
+  if(!browser){t.skip('No installed browser available for native history validation');return;}
+  t.after(()=>browser!.close());const f=await fixture(t),page=await browser.newPage({viewport:{width:1440,height:900}});
+  const task=f.store.enqueue({selfId:'12345',kind:'private',userId:'54321',messageId:'native-history',text:'Native prompt selection\n'+'Long read-only fixture text\n'.repeat(60),segments:[]},'local')!;
+  f.store.update(task.id,'completed','Native reply stays collapsed');const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(f.base);await page.waitForFunction(()=>document.querySelector('#tasks .task details pre')?.textContent==='Native reply stays collapsed');
+  const before=await page.evaluate(()=>{
+    const card=document.querySelector('#tasks .task')!,reply=card.querySelector('details')!,text=card.querySelector('pre')!.firstChild!;reply.open=false;
+    const range=document.createRange();range.setStart(text,0);range.setEnd(text,6);getSelection()!.removeAllRanges();getSelection()!.addRange(range);scrollTo(0,300);
+    (window as any).__historyProbe={card,reply,text};return {selection:getSelection()!.toString(),scroll:scrollY};
+  });
+  assert.equal(before.selection,'Native');assert.ok(before.scroll>0);
+  for(let i=0;i<3;i++){
+    if(i===2)f.store.update(task.id,'failed',undefined,'Changed status only');
+    await page.evaluate(async()=>{const {dashboard}=await import('/js/app.js' as string);await dashboard.refresh();});
+    const after=await page.evaluate(()=>{const p=(window as any).__historyProbe;return {sameCard:document.querySelector('#tasks .task')===p.card,sameReply:p.card.querySelector('details')===p.reply,sameText:p.card.querySelector('pre').firstChild===p.text,open:p.reply.open,selection:getSelection()!.toString(),anchor:getSelection()!.anchorNode===p.text,scroll:scrollY};});
+    assert.equal(after.sameCard,true);assert.equal(after.sameReply,true);assert.equal(after.sameText,true);assert.equal(after.open,false);assert.equal(after.anchor,true);assert.equal(after.selection,before.selection);assert.ok(Math.abs(after.scroll-before.scroll)<=1,JSON.stringify(after));
+  }
+  assert.deepEqual(errors,[]);
 });

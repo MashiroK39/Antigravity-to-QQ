@@ -9,6 +9,7 @@ import { Store } from '../src/store.js';
 import { managementServer } from '../src/server.js';
 import { parseTaskHistoryQuery } from '../src/task-history.js';
 import {approvalFromSpec} from '../src/approvals.js';
+import {DatabaseSync} from 'node:sqlite';
 
 async function fixture() {
   const config: Config = { port: 0, onebotPort: 18301, adminToken: 'history-admin-secret', onebotToken: 'history-onebot-secret', allowedUserIds: [], allowedGroupIds: [], enabled: false, endpoints: [], timeoutMs: 10000 };
@@ -185,5 +186,81 @@ test('authenticated task history includes immutable command approval decisions a
     assert.equal(entry.approvals[0].actorId,'54321');assert.equal(entry.approvals[0].decision.scope,'conversation');assert.equal(entry.approvals[0].outcome,'submitted');assert.equal(entry.approvals[0].status,'closed');assert.ok(entry.approvals[0].decidedAt);
     assert.equal(entry.approvals[0].approval.command,'Get-Date');assert.doesNotMatch(JSON.stringify(entry.approvals),/history-admin-secret|history-onebot-secret/);
     const denied=await fetch(f.base+'/api/tasks');assert.equal(denied.status,401);assert.doesNotMatch(await denied.text(),/Get-Date/);
+  }finally{await f.close();}
+});
+
+test('summary status omits recent tasks and keeps global protection, authentication and legacy status compatibility',async()=>{
+  const f=await fixture();try{
+    const old=f.enqueueAt('2020-01-01T00:00:00Z','waiting');for(let i=0;i<60;i++)f.enqueueAt('2026-11-16T00:00:00Z');
+    const summary=await f.query('/api/status/summary'),legacy=await f.query('/api/status');
+    assert.equal(Object.hasOwn(summary,'tasks'),false);assert.equal(legacy.tasks.length,50);const {tasks,...rest}=legacy;assert.deepEqual(summary,rest);
+    assert.equal(summary.bridge.hasUnfinishedTasks,true);f.store.update(old.id,'completed');assert.equal((await f.query('/api/status/summary')).bridge.hasUnfinishedTasks,false);
+    const sending=f.store.beginDelivery(old.id,0,'pending')!;assert.equal((await f.query('/api/status/summary')).bridge.hasUnfinishedTasks,true);
+    f.store.deliveryDone(sending,'receipt');assert.equal((await f.query('/api/status/summary')).bridge.hasUnfinishedTasks,false);
+    assert.equal((await fetch(f.base+'/api/status/summary')).status,401);
+    assert.equal((await fetch(f.base+'/api/status/summary',{headers:{...f.headers,Origin:'https://attacker.invalid'}})).status,403);
+    const wrongHost=await new Promise<number|undefined>((done,reject)=>{const req=httpRequest(f.base+'/api/status/summary',{headers:{...f.headers,Host:'attacker.invalid'}},r=>{r.resume();done(r.statusCode);});req.on('error',reject);req.end();});assert.equal(wrongHost,403);
+  }finally{await f.close();}
+});
+
+test('50 and 500 task fixtures use constant metadata query counts for summary, legacy status and daily history',async t=>{
+  const f=await fixture();try{
+    const db=(f.store as unknown as {db:DatabaseSync}).db,prepare=db.prepare;let queries:string[]=[];
+    t.mock.method(db,'prepare',function(sql:string){if(/^\s*SELECT\b/i.test(sql))queries.push(sql);return prepare.call(db,sql);});
+    const measure=async(path:string)=>{queries=[];const result=await f.query(path);return {result,queries:[...queries]};};
+    const measurements:any[]=[];
+    for(const target of [50,500]){
+      for(let i=measurements.length?50:0;i<target;i++){const task=f.enqueueAt('2026-11-16T00:00:00Z');const delivery=f.store.beginDelivery(task.id,0,'reply')!;f.store.deliveryDone(delivery,'receipt-'+i);}
+      const summary=await measure('/api/status/summary'),legacy=await measure('/api/status'),history=await measure('/api/tasks?date=2026-11-16');
+      assert.equal(Object.hasOwn(summary.result,'tasks'),false);assert.equal(history.result.total,target);assert.equal(history.result.tasks.length,50);
+      assert.equal(summary.queries.some(sql=>/^SELECT \* FROM tasks ORDER BY/i.test(sql)),false);
+      assert.equal(legacy.queries.length,summary.queries.length+3,'Legacy status adds one task query and two batched metadata queries');
+      for(const measured of [legacy,history]){
+        assert.equal(measured.queries.filter(sql=>/^SELECT \* FROM approvals WHERE/i.test(sql)).length,1);
+        assert.equal(measured.queries.filter(sql=>/^SELECT task_id,part.* FROM deliveries WHERE/i.test(sql)).length,1);
+        assert.ok(measured.result.tasks.every((task:any)=>task.deliveries.length===1));
+      }
+      assert.equal(history.queries.length,4);assert.ok(summary.queries.length<=8);assert.ok(legacy.queries.length<=11);
+      measurements.push({tasks:target,summary:summary.queries.length,legacy:legacy.queries.length,history:history.queries.length});
+    }
+    assert.deepEqual({...measurements[0],tasks:500},measurements[1]);t.diagnostic(JSON.stringify(measurements));
+    const empty=await measure('/api/tasks?date=2010-01-01');assert.equal(empty.queries.length,2);assert.deepEqual(empty.result.tasks,[]);
+  }finally{await f.close();}
+});
+
+test('batched metadata includes fresh approval and delivery changes without requiring a task timestamp change',async()=>{
+  const f=await fixture();try{
+    const task=f.enqueueAt(Date.now(),'running'),binding={endpoint:'http://127.0.0.1:9222',targetId:'fixture',targetTitle:'Fixture',conversationKey:'id:aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb',conversationTitle:'Fixture'};
+    const approval=approvalFromSpec('eeeeeeee-1111-2222-3333-ffffffffffff',0,{resource:{action:'command',target:'Get-Date'}},{})!;
+    const pending=f.store.watchApprovals(task,binding,0,'original',[approval])[0],before=await f.query();
+    const original=before.tasks[0],delivery=f.store.beginDelivery(task.id,0,'reply')!;
+    assert.ok(f.store.claimApprovalSubmit(pending.id,'54321',{allow:false,reason:'another way'}));f.store.approvalOutcome(pending.id,'submitted');f.store.deliveryFailed(delivery,'uncertain receipt');
+    const after=await f.query(),updated=after.tasks[0];assert.equal(updated.updated_at,original.updated_at);assert.equal(updated.result,original.result);
+    assert.equal(updated.approvals[0].decision.reason,'another way');assert.equal(updated.approvals[0].outcome,'submitted');assert.equal(updated.deliveries[0].status,'uncertain');assert.equal(updated.deliveries[0].error,'uncertain receipt');
+    assert.deepEqual(updated,(await f.query('/api/status')).tasks[0]);
+  }finally{await f.close();}
+});
+
+test('bulk task metadata isolates requested tasks, orders their records and sanitizes file and image paths',async t=>{
+  const f=await fixture();try{
+    const tasks=Array.from({length:500},()=>f.enqueueAt(Date.now(),'running')),[first,second,outside]=tasks;
+    const binding={endpoint:'http://127.0.0.1:9222',targetId:'fixture',targetTitle:'Fixture',conversationKey:'id:aaaaaaaa-1111-2222-3333-bbbbbbbbbbbb',conversationTitle:'Fixture'};
+    const approval=(step:number,command:string)=>approvalFromSpec('eeeeeeee-1111-2222-3333-ffffffffffff',step,{resource:{action:'command',target:command}},{})!;
+    f.store.watchApprovals(first,binding,0,'first',[approval(1,'First command'),approval(2,'Second command')]);
+    f.store.watchApprovals(second,binding,0,'second',[approval(3,'Other task')]);f.store.watchApprovals(outside,binding,0,'outside',[approval(4,'Must stay outside')]);
+    const image={path:'C:/private-cache/image.png',name:'image.png',mimeType:'image/png' as const,sha256:'a'.repeat(64),size:100};
+    const file={path:'C:/private-cache/report.csv',name:'report.csv',sha256:'b'.repeat(64),size:200};
+    f.store.beginFileDelivery(first.id,2,file);f.store.beginImageDelivery(first.id,1,image);f.store.beginDelivery(first.id,0,'first text');f.store.beginDelivery(second.id,0,'second text');f.store.beginDelivery(outside.id,0,'outside text');
+    const db=(f.store as unknown as {db:DatabaseSync}).db,prepare=db.prepare;let selects=0;
+    t.mock.method(db,'prepare',function(sql:string){if(/^SELECT\b/.test(sql))selects++;return prepare.call(db,sql);});
+    for(const ids of [[first.id],[first.id,second.id],tasks.slice(3).map(task=>task.id).concat(first.id,second.id,first.id,"' OR 1=1 --")]){
+      selects=0;const approvals=f.store.approvalAuditForTasks(ids),deliveries=f.store.deliveriesForTasks(ids);assert.equal(selects,2);
+      assert.deepEqual(approvals.get(first.id)!.map(row=>row.approval.command),['First command','Second command']);
+      const parts=deliveries.get(first.id) as any[];assert.deepEqual(parts.map(row=>row.part),[0,1,2]);
+      assert.deepEqual(parts[1].image,{name:image.name,mimeType:image.mimeType,sha256:image.sha256,size:image.size});assert.deepEqual(parts[2].file,{name:file.name,size:file.size,sha256:file.sha256});
+      assert.equal(approvals.has(outside.id),false);assert.equal(deliveries.has(outside.id),false);assert.doesNotMatch(JSON.stringify([...deliveries]),/private-cache|task_id|outside text/);
+      if(ids.includes(second.id)){assert.deepEqual(approvals.get(second.id)!.map(row=>row.approval.command),['Other task']);assert.equal(deliveries.get(second.id)!.length,1);}
+    }
+    selects=0;assert.equal(f.store.approvalAuditForTasks([]).size,0);assert.equal(f.store.deliveriesForTasks([]).size,0);assert.equal(selects,0);
   }finally{await f.close();}
 });

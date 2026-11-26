@@ -91,7 +91,7 @@ function dashboard(){
   let poll!:()=>Promise<void>,mediaReply:()=>Promise<any>=async()=>({ok:true,blob:async()=>new dom.window.Blob([png],{type:'image/png'})});
   const dom=new JSDOM(dashboardHtml(),{url:'http://127.0.0.1:18300/#token=media-ui-token',runScripts:'dangerously',beforeParse(window){
     window.setInterval=((callback:()=>Promise<void>)=>{poll=callback;return 1}) as any;
-    (window as any).fetch=async(url:string,init:any)=>{requests.push({url,init});if(url==='/api/status')return {ok:true,json:async()=>structuredClone(state)};if(url.startsWith('/api/tasks?'))return {ok:true,json:async()=>taskHistoryFixture(url,state.tasks)};if(url.includes('/images/'))return mediaReply();throw new Error('Unexpected request')};
+    (window as any).fetch=async(url:string,init:any)=>{requests.push({url,init});if(url==='/api/status/summary')return {ok:true,json:async()=>structuredClone(state)};if(url.startsWith('/api/tasks?'))return {ok:true,json:async()=>taskHistoryFixture(url,state.tasks)};if(url.includes('/images/'))return mediaReply();throw new Error('Unexpected request')};
     window.URL.createObjectURL=()=>{const value='blob:http://127.0.0.1:18300/image-'+(created.length+1);created.push(value);return value};
     window.URL.revokeObjectURL=value=>{revoked.push(value)};
   }});

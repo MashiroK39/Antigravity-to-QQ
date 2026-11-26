@@ -100,7 +100,7 @@ if ($LASTEXITCODE -ne 0) { throw '生产构建失败。' }
 2. `test` 摘要中 `fail 0`、`cancelled 0`；逐项记录任何跳过。
 3. `build` 返回 0，编译产物生成到 `dist/`。
 
-截至 2026-11-24 的本机完整回归基线为 875 项通过、无跳过。后续新增测试或更换环境后，以本次运行的摘要为准。
+截至 2026-11-26 的本机完整回归基线为 926 项通过、无跳过。后续新增测试或更换环境后，以本次运行的摘要为准。
 
 `npm test` 不运行 `scripts/*-smoke.mjs`，不会因为运行完整自动化测试就调用真实模型。测试中的本地 WebSocket、HTTP、SQLite、QQ 发送端及大部分桌面页面为隔离测试环境。
 
@@ -139,6 +139,7 @@ node --import tsx --test --test-name-pattern='four total slots' .\tests\parallel
 | --- | --- |
 | 配置、目录、端口、脚本编码 | `node --import tsx --test tests/config.test.ts tests/runtime-config.test.ts tests/scripts-encoding.test.ts` |
 | HTTP／Hook UTF-8 解码与 IPv6 公网分类 | `node --import tsx --test tests/utf8-input.test.ts tests/http-input.test.ts tests/group-guard.test.ts` |
+| 历史节点复用、轻量状态和批量元数据 | `node --import tsx --test --test-concurrency=4 tests/task-history-ui.test.ts tests/task-history-server.test.ts tests/dashboard-assets.test.ts` |
 | 桌面识别、连接、自动选窗 | `node --import tsx --test tests/desktop.test.ts tests/desktop-connectivity.test.ts tests/desktop-resolve.test.ts tests/automatic-desktop.test.ts` |
 | 新建、切换、重命名、删除后重建 | `node --import tsx --test tests/new-session.test.ts tests/desktop-conversations.test.ts tests/desktop-conversation-titles.test.ts tests/missing-session-store.test.ts tests/missing-session-coordinator.test.ts` |
 | 接管桌面历史对话 | `node --import tsx --test tests/desktop-recents.test.ts tests/new-session.test.ts` |
@@ -599,6 +600,7 @@ node --import tsx --test .\tests\desktop-pool.test.ts .\tests\parallel-coordinat
 | 布局 | 缩窄到约 390 px，再恢复桌面宽度；页面和人设编辑框不横向溢出，可纵向调整高度 |
 | 通知 | 保存一项测试设置，成功通知自动消失；错误提示可读且不展示密钥 |
 | 任务记录 | 默认北京时间当天；查询旧日期、翻页、返回今天；图片预览和历史记录对应同一任务 |
+| 阅读状态保留 | 收起某条回复、选中另一段正文并滚动，等待至少三轮自动刷新；折叠、选区和位置保留，已加载图片不重新加载。出现新任务或状态变化时，原卡片内容仍可继续阅读 |
 | 历史对话设置 | 每段历史对话的人设、模型及思考等级可独立保存，不误写到整个私聊 |
 | 缓存预览 | 只用匿名测试附件，预览范围与统计正确，活动任务受保护；先预览再决定是否执行清理 |
 | 缓存清理 | 仅在确认测试数据可丢弃后执行；任务文字仍在、归档图片标记已清理，未完成任务不被清理；原始 QQ 缓存只涉及已识别的隔离接入端范围 |
@@ -608,6 +610,8 @@ node --import tsx --test .\tests\desktop-pool.test.ts .\tests\parallel-coordinat
 | 运维只读 | `/admin status`，`/admin screenshot <测试任务编号>`；截图对应目标任务窗口，不串到其他运行窗口 |
 | 运维恢复 | 仅对已核对的测试任务执行 `/admin clear <编号>`、`/admin resolve <编号>`，再按返回确认码确认；过期或现场变化应拒绝 |
 | 退出 QQ | 仅在需要验证此功能且任务全部结束后测试：退出后 Bridge 暂停，重新扫码登录，手工启用后恢复；日常 QQ 进程不受影响 |
+
+开发者还可在浏览器 Network 面板确认轮询请求为 `/api/status/summary` 与 `/api/tasks?date=…&page=…`：前者不含 `tasks` 字段，后者每页最多 50 条。旧 `/api/status` 保留最近任务，不应为了手工验收修改其响应。历史数据每轮重新读取；审批决定、回执或图片清理状态即使没有改动任务的 `updated_at`，也应在刷新后呈现。自动化查询计数用例在隔离内存数据库中比较 50／500 条样例，不操作生产记录。
 
 下载的数据库快照可用以下命令只读检查。将路径替换为实际文件，不要覆盖正在使用的数据库：
 

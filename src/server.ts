@@ -44,11 +44,15 @@ export function managementServer(config: Config, coordinator: Coordinator, qqLog
   const browserToken=randomBytes(32).toString('hex');
   const dashboardAssets=loadDashboardAssets();
   const imageMetadata=({name,mimeType,sha256,size}:DesktopImage)=>({name,mimeType,sha256,size});
-  const taskMetadata=(t:Task)=>{
+  const taskMetadata=(t:Task,approvals:ReturnType<typeof store.approvalAudit>,deliveries:unknown[])=>{
     const {input_images,attachments,result_images,input_files,files,result_files,submitted_prompt,...task}=t;
-    const approvals=store.approvalAudit(t.id);
     const fileMetadata=({name,size,sha256}:import('./types.js').TaskFile)=>({name,size,sha256});
-    return {...task,inputFileCount:input_files?.length??0,files:(files??[]).map(fileMetadata),result_files:(result_files??[]).map(fileMetadata),inputImageCount:input_images?.length??0,attachments:(attachments??[]).map(imageMetadata),result_images:(result_images??[]).map(imageMetadata),deliveries:store.deliveries(t.id),...(approvals.length?{approvals}:{})};
+    return {...task,inputFileCount:input_files?.length??0,files:(files??[]).map(fileMetadata),result_files:(result_files??[]).map(fileMetadata),inputImageCount:input_images?.length??0,attachments:(attachments??[]).map(imageMetadata),result_images:(result_images??[]).map(imageMetadata),deliveries,...(approvals.length?{approvals}:{})};
+  };
+  const taskListMetadata=(tasks:Task[])=>{
+    if(!tasks.length)return [];
+    const ids=tasks.map(task=>task.id),approvals=store.approvalAuditForTasks(ids),deliveries=store.deliveriesForTasks(ids);
+    return tasks.map(task=>taskMetadata(task,approvals.get(task.id)??[],deliveries.get(task.id)??[]));
   };
   let qqLoginOperation: 'refresh' | 'logout' | undefined;
   let desktopOperation=false;
@@ -234,11 +238,11 @@ export function managementServer(config: Config, coordinator: Coordinator, qqLog
       if (path==='/api/tasks' && request.method==='GET') {
         const {date,page,startInclusive,endExclusive}=parseTaskHistoryQuery(url.searchParams);
         const history=store.listCreatedBetween(startInclusive,endExclusive,page,TASK_HISTORY_PAGE_SIZE);
-        return json(response,{date,timeZone:TASK_HISTORY_TIME_ZONE,page,pageSize:TASK_HISTORY_PAGE_SIZE,total:history.total,totalPages:Math.max(1,Math.ceil(history.total/TASK_HISTORY_PAGE_SIZE)),tasks:history.tasks.map(taskMetadata)});
+        return json(response,{date,timeZone:TASK_HISTORY_TIME_ZONE,page,pageSize:TASK_HISTORY_PAGE_SIZE,total:history.total,totalPages:Math.max(1,Math.ceil(history.total/TASK_HISTORY_PAGE_SIZE)),tasks:taskListMetadata(history.tasks)});
       }
-      if (path==='/api/status' && request.method==='GET') {
-        const tasks=store.list().map(taskMetadata);
-        return json(response,{config:{enabled:config.enabled,allowedUserIds:config.allowedUserIds,adminUserIds:config.adminUserIds??[],allowedGroupIds:config.allowedGroupIds,endpoints:config.endpoints,desktop:config.desktop,persona:config.persona,groupReply:config.groupReply,groupOverrides:config.groupOverrides,generation:config.generation??{},replyOnReceipt:config.replyOnReceipt??false,typingIndicator:config.typingIndicator??true,privateDebounceMs:config.privateDebounceMs??0,mediaRetention:config.mediaRetention??defaultMediaRetention},qq:{...qq.getStatus(),logoutAvailable:qqLogin.available(),loggingOut:qqLoginOperation==='logout'},bridge:{...coordinator.getStatus(),hasUnfinishedTasks:store.hasUnfinishedTasks()},personas:store.listPersonas(),conversationGenerations:store.listConversationGenerations?.()??[],modelCatalogs:store.listModelChoices?.()??[],conversationPersonas:store.listConversationPersonas(),sessions:store.listSessions(),tasks});
+      if ((path==='/api/status'||path==='/api/status/summary') && request.method==='GET') {
+        const recent=path==='/api/status'?{tasks:taskListMetadata(store.list())}:{};
+        return json(response,{config:{enabled:config.enabled,allowedUserIds:config.allowedUserIds,adminUserIds:config.adminUserIds??[],allowedGroupIds:config.allowedGroupIds,endpoints:config.endpoints,desktop:config.desktop,persona:config.persona,groupReply:config.groupReply,groupOverrides:config.groupOverrides,generation:config.generation??{},replyOnReceipt:config.replyOnReceipt??false,typingIndicator:config.typingIndicator??true,privateDebounceMs:config.privateDebounceMs??0,mediaRetention:config.mediaRetention??defaultMediaRetention},qq:{...qq.getStatus(),logoutAvailable:qqLogin.available(),loggingOut:qqLoginOperation==='logout'},bridge:{...coordinator.getStatus(),hasUnfinishedTasks:store.hasUnfinishedTasks()},personas:store.listPersonas(),conversationGenerations:store.listConversationGenerations?.()??[],modelCatalogs:store.listModelChoices?.()??[],conversationPersonas:store.listConversationPersonas(),sessions:store.listSessions(),...recent});
       }
       if (path==='/api/sessions/conversations' && request.method==='GET') {
         privateHistories ??= coordinator.describePrivateHistories(store.listSessions()).finally(()=>{privateHistories=undefined});

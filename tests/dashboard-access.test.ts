@@ -82,7 +82,7 @@ for(const blockedStorage of [false,true])test(`a bare dashboard URL loads and sa
     (window as any).fetch=async(url:string,options:RequestInit={})=>{
       assert.equal(new Headers(options.headers).get('Authorization'),null);requests.push(url);
       let value:unknown;
-      if(url==='/api/status')value=state;
+      if(url==='/api/status/summary')value=state;
       else if(url.startsWith('/api/tasks?'))value=taskHistoryFixture(url,[]);
       else if(url==='/api/settings'){const input=JSON.parse(options.body as string);saves.push(input);Object.assign(state.config,input);value={ok:true};}
       else value={bytes:0,fileCount:0,taskCount:0,protectedTaskCount:0,unmanagedDirectories:0,skippedDirectories:0,running:false};
@@ -95,6 +95,6 @@ for(const blockedStorage of [false,true])test(`a bare dashboard URL loads and sa
     const input=dom.window.document.getElementById('reply-on-receipt') as HTMLInputElement;input.click();dom.window.document.getElementById('save-receipt')!.click();
     await until(()=>saves.length===1&&dom.window.document.getElementById('notice')!.textContent==='操作完成');
     assert.deepEqual(saves,[{replyOnReceipt:true}]);assert.equal(dom.window.location.href,'http://127.0.0.1:18300/');assert.deepEqual(errors,[]);
-    assert.ok(requests.includes('/api/status'));assert.ok(!dom.window.document.getElementById('notice')!.textContent!.includes('本地打开脚本'));
+    assert.ok(requests.includes('/api/status/summary'));assert.ok(!dom.window.document.getElementById('notice')!.textContent!.includes('本地打开脚本'));
   }finally{dom.window.close();}
 });

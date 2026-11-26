@@ -98,7 +98,7 @@ function qrDashboard(decode: () => Promise<void>) {
     beforeParse(window) {
       (window as any).fetch = async (url: string) => {
         requests.push(String(url));
-        if (url === '/api/status') return { ok: true, json: async () => status };
+        if (url === '/api/status/summary') return { ok: true, json: async () => status };
         if (url.startsWith('/api/tasks?')) return { ok: true, json: async () => taskHistoryFixture(url,status.tasks) };
         if (url === '/api/qq/qr') return { ok: true, blob: async () => new window.Blob(['test PNG bytes'], { type: 'image/png' }) };
         if (url === '/api/qq/refresh') return { ok: true, json: async () => ({ ok: true }) };
@@ -366,7 +366,7 @@ test('access settings restore and edit admin QQ IDs, retain drafts across pollin
     window.setInterval=((callback:()=>Promise<void>)=>{poll=callback;return 1;}) as any;
     (window as any).fetch=async(url:string,options:RequestInit={})=>{
       assert.equal((options.headers as Record<string,string>).Authorization,'Bearer admin-ui-test');
-      if(url==='/api/status')return {ok:true,json:async()=>structuredClone(status)};
+      if(url==='/api/status/summary')return {ok:true,json:async()=>structuredClone(status)};
       if(url.startsWith('/api/tasks?'))return {ok:true,json:async()=>taskHistoryFixture(url,[])};
       if(url==='/api/settings'){
         const value=JSON.parse(String(options.body));saves.push(value);Object.assign(status.config,value,{adminUserIds:[...new Set(value.adminUserIds)]});
@@ -410,7 +410,7 @@ test('dashboard edits human-readable group policies, preserves drafts during ref
     beforeParse(window) {
       (window as any).fetch = async (url: string, options: any) => {
         assert.equal(options.headers.Authorization, 'Bearer policy-token');
-        if (url === '/api/status') return { ok: true, json: async () => status };
+        if (url === '/api/status/summary') return { ok: true, json: async () => status };
         if (url.startsWith('/api/tasks?')) return { ok: true, json: async () => taskHistoryFixture(url,status.tasks) };
         if (url === '/api/settings') { saves.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ ok: true }) }; }
         throw new Error('Unexpected request: ' + url);
@@ -534,7 +534,7 @@ test('generation editor loads actual options, preserves unknown and unsaved valu
     beforeParse(window) {
       (window as any).fetch = async (url: string, options: any) => {
         assert.equal(options.headers.Authorization, 'Bearer generation-token');
-        if (url === '/api/status') return { ok: true, json: async () => status };
+        if (url === '/api/status/summary') return { ok: true, json: async () => status };
         if (url.startsWith('/api/tasks?')) return { ok: true, json: async () => taskHistoryFixture(url,status.tasks) };
         if (url === '/api/generation-options') {
           assert.equal(options.method, 'POST'); assert.equal(options.body, '{}'); readCalls++;
@@ -592,7 +592,7 @@ test('receipt checkbox restores false, preserves unsaved changes during polling,
     beforeParse(window) {
       (window as any).fetch = async (url: string, options: any) => {
         assert.equal(options.headers.Authorization,'Bearer receipt-token');
-        if(url==='/api/status')return {ok:true,json:async()=>status};
+        if(url==='/api/status/summary')return {ok:true,json:async()=>status};
         if(url.startsWith('/api/tasks?'))return {ok:true,json:async()=>taskHistoryFixture(url,status.tasks)};
         if(url==='/api/settings'){
           const value=JSON.parse(options.body);saves.push(value);Object.assign(status.config,value);

@@ -222,6 +222,8 @@ export function createHistory(context) {
         details.className = 'approval-audit';
         details.open = approvalAuditOpen.has(task.id);
         details.addEventListener('toggle', () => {
+            if (!details.isConnected)
+                return;
             if (details.open)
                 approvalAuditOpen.add(task.id);
             else
@@ -264,50 +266,104 @@ export function createHistory(context) {
         }
         return details;
     }
+    const taskViews = new Map();
+    const emptyMessage = elem('p', '', 'muted');
+    // Keep unchanged nodes in place: even appending an existing node can discard a selection.
+    function reconcileChildren(parent, nodes) {
+        const wanted = new Set(nodes);
+        for (const child of [...parent.childNodes])
+            if (!wanted.has(child))
+                child.remove();
+        let cursor = parent.firstChild;
+        for (const node of nodes) {
+            if (node === cursor)
+                cursor = cursor.nextSibling;
+            else
+                parent.insertBefore(node, cursor);
+        }
+    }
+    function updatePart(view, name, value, build) {
+        const signature = JSON.stringify(value);
+        let part = view.parts.get(name);
+        if (!part || signature !== part.signature) {
+            const built = build();
+            part = { signature, nodes: (Array.isArray(built) ? built : [built]).filter(Boolean) };
+            view.parts.set(name, part);
+        }
+        return part.nodes;
+    }
+    function renderTask(view, t) {
+        const nodes = [];
+        const part = (name, value, build) => nodes.push(...updatePart(view, name, value, build));
+        if (view.box.dataset.status !== (t.status || ''))
+            view.box.dataset.status = t.status || '';
+        part('meta', [t.created_at, t.source, t.status], () => uiElem('div', '{date}（北京时间） · {id} · {source} · {status}', 'meta', { date: historyTimeFormat.format(new Date(t.created_at)), id: t.id.slice(0, 8), source: t.source, status: () => uiTranslate(names[t.status] || t.status) }));
+        part('prompt', t.prompt, () => elem('pre', t.prompt));
+        part('persona', t.persona_rule, () => t.persona_rule && uiElem('p', '本轮人设：{name} · 版本 {version}', 'meta', { name: t.persona_rule.name, version: t.persona_rule.version }));
+        const previousApproval = view.parts.get('approval')?.nodes[0];
+        part('approval', t.approvals, () => {
+            const section = approvalSection(t);
+            if (section && previousApproval)
+                section.open = previousApproval.open;
+            return section;
+        });
+        part('cleaned', t.media_cleaned_at != null, () => t.media_cleaned_at != null && uiElem('p', '图片缓存已清理', 'muted'));
+        const images = kind => {
+            const preview = imagePreviews.get(t.id + ':' + kind);
+            part(kind, [t.media_cleaned_at, t.inputImageCount, imageList(t, kind), !!preview, preview?.loading, preview?.error, preview?.urls], () => imageSection(t, kind));
+        };
+        images('input');
+        if (t.result) {
+            if (!view.reply) {
+                const details = document.createElement('details'), text = elem('pre', t.result);
+                details.open = true;
+                details.append(uiElem('summary', '回复'), text);
+                view.reply = { details, text };
+            }
+            if (view.reply.text.textContent !== t.result)
+                view.reply.text.textContent = t.result;
+            nodes.push(view.reply.details);
+        }
+        images('output');
+        part('files', [t.files, t.result_files], () => [['收到文件', t.files], ['生成文件', t.result_files]].flatMap(([label, files]) => (files || []).map(file => uiElem('p', '{label} · {name} · {bytes}', 'muted', { label: () => uiTranslate(label), name: file.name, bytes: context.media.mediaBytes(file.size) }))));
+        part('error', t.error, () => t.error && uiElem('pre', t.error));
+        const deliveries = (t.deliveries || []).filter(d => d.status !== 'sent').map(d => ({ status: d.status, error: d.error }));
+        part('deliveries', deliveries, () => deliveries.map(d => uiElem('pre', 'QQ 回传状态：{status} {error}', undefined, { status: () => uiTranslate(d.status), error: () => uiTranslate(d.error || '') })));
+        const action = ['queued', 'running', 'waiting', 'uncertain'].includes(t.status) ? (t.status === 'uncertain' ? 'resolve' : 'stop') : '';
+        part('action', action, () => {
+            if (!action)
+                return;
+            const button = uiElem('button', action === 'resolve' ? '已核对桌面，标记已处理' : '停止任务', 'secondary');
+            button.onclick = () => act(() => api('tasks/' + t.id + '/cancel', 'POST', {}));
+            return button;
+        });
+        reconcileChildren(view.box, nodes);
+        for (const button of view.box.querySelectorAll('.task-images > button'))
+            button.disabled = context.media.mediaCleaning;
+    }
     function renderTasks() {
         syncImagePreviews();
         renderHistoryControls();
-        $('tasks').replaceChildren();
+        const visible = new Set(historyTasks.map(t => t.id)), nodes = [];
+        for (const id of taskViews.keys())
+            if (!visible.has(id))
+                taskViews.delete(id);
         for (const t of historyTasks) {
-            const box = elem('div', '', 'task');
-            box.dataset.status = t.status || '';
-            box.append(uiElem('div', '{date}（北京时间） · {id} · {source} · {status}', 'meta', { date: historyTimeFormat.format(new Date(t.created_at)), id: t.id.slice(0, 8), source: t.source, status: () => uiTranslate(names[t.status] || t.status) }), elem('pre', t.prompt));
-            if (t.persona_rule)
-                box.append(uiElem('p', '本轮人设：{name} · 版本 {version}', 'meta', { name: t.persona_rule.name, version: t.persona_rule.version }));
-            const approval = approvalSection(t);
-            if (approval)
-                box.append(approval);
-            if (t.media_cleaned_at != null)
-                box.append(uiElem('p', '图片缓存已清理', 'muted'));
-            const input = imageSection(t, 'input');
-            if (input)
-                box.append(input);
-            if (t.result) {
-                const d = document.createElement('details');
-                d.open = true;
-                d.append(uiElem('summary', '回复'), elem('pre', t.result));
-                box.append(d);
+            let view = taskViews.get(t.id);
+            if (!view) {
+                const box = elem('div', '', 'task');
+                box.dataset.taskId = t.id;
+                view = { box, parts: new Map() };
+                taskViews.set(t.id, view);
             }
-            const output = imageSection(t, 'output');
-            if (output)
-                box.append(output);
-            for (const [label, files] of [['收到文件', t.files], ['生成文件', t.result_files]])
-                for (const file of files || [])
-                    box.append(uiElem('p', '{label} · {name} · {bytes}', 'muted', { label: () => uiTranslate(label), name: file.name, bytes: context.media.mediaBytes(file.size) }));
-            if (t.error)
-                box.append(uiElem('pre', t.error));
-            for (const d of t.deliveries || [])
-                if (d.status !== 'sent')
-                    box.append(uiElem('pre', 'QQ 回传状态：{status} {error}', undefined, { status: () => uiTranslate(d.status), error: () => uiTranslate(d.error || '') }));
-            if (['queued', 'running', 'waiting', 'uncertain'].includes(t.status)) {
-                const b = uiElem('button', t.status === 'uncertain' ? '已核对桌面，标记已处理' : '停止任务', 'secondary');
-                b.onclick = () => act(() => api('tasks/' + t.id + '/cancel', 'POST', {}));
-                box.append(b);
-            }
-            $('tasks').append(box);
+            renderTask(view, t);
+            nodes.push(view.box);
         }
-        if (!historyTasks.length)
-            $('tasks').append(uiElem('p', historyLoading ? '正在加载所选日期的任务…' : historyError ? '任务未加载，请重试查询。' : historyLoaded ? (historyTotal ? '此页暂无任务，请返回上一页。' : '该日暂无任务。') : '请选择日期查询任务。', 'muted'));
+        if (!historyTasks.length) {
+            uiText(emptyMessage, historyLoading ? '正在加载所选日期的任务…' : historyError ? '任务未加载，请重试查询。' : historyLoaded ? (historyTotal ? '此页暂无任务，请返回上一页。' : '该日暂无任务。') : '请选择日期查询任务。');
+            nodes.push(emptyMessage);
+        }
+        reconcileChildren($('tasks'), nodes);
     }
     window.addEventListener('pagehide', () => {
         historyVersion++;
