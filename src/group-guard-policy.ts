@@ -1,12 +1,22 @@
 import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 
 export const GROUP_CHAT_ONLY='群聊仅支持普通聊天、理解 QQ 附图和查询公网资料；文件、命令、浏览器操作、下载、MCP、子代理和定时任务均已禁用。';
-export const GROUP_APPROVAL_DISABLED='群聊不支持权限审批，/appr、/approval 和 /deny 仅可在私聊使用。';
+export const GROUP_APPROVAL_DISABLED='群聊不支持权限审批，/appr、/approval、/deny、/ok、/okc、/okg 和 /no 仅可在私聊使用。';
 export const GROUP_MARKER=/\[QQ_GROUP_CHAT_ONLY:([a-f0-9]{64})\]/;
 export const GROUP_TOOL_DENIED='此 QQ 群聊仅允许聊天、理解已附图片和搜索、读取公网网页。禁止本机文件和目录访问、终端操作、生成文件、浏览器操作、下载、MCP、子代理及定时任务。请直接回答或改用公网查询。';
 export type HookResult={decision?:'allow'|'auto_approve'|'deny';reason?:string;permissionOverrides?:string[];terminationBehavior?:'terminate';injectSteps?:unknown[]};
 type Lookup=(host:string)=>Promise<Array<{address:string}>>;
+
+const globalIPv6=new BlockList(),specialIPv6=new BlockList(),reachableProtocolIPv6=new BlockList();
+globalIPv6.addSubnet('2000::',3,'ipv6');
+// IANA special-purpose registry: https://www.iana.org/assignments/iana-ipv6-special-registry
+// The protocol-assignment parent is non-global except for its specific reachable allocations.
+for(const [network,prefix] of [['2001::',23],['2001:db8::',32],['2002::',16],['3fff::',20]] as const)
+  specialIPv6.addSubnet(network,prefix,'ipv6');
+for(const address of ['2001:1::1','2001:1::2','2001:1::3'])reachableProtocolIPv6.addAddress(address,'ipv6');
+for(const [network,prefix] of [['2001:3::',32],['2001:4:112::',48],['2001:20::',28],['2001:30::',28]] as const)
+  reachableProtocolIPv6.addSubnet(network,prefix,'ipv6');
 
 /** Conservative public unicast addresses only, including normalized IPv4 and IPv6. */
 export function publicAddress(address:string):boolean {
@@ -15,9 +25,8 @@ export function publicAddress(address:string):boolean {
     return !(a===0||a===10||a===127||a>=224||a===169&&b===254||a===172&&b>=16&&b<=31||a===192&&(b===168||b===0||b===2)||a===100&&b>=64&&b<=127||a===198&&(b===18||b===19||b===51)||a===203&&b===0);
   }
   // IPv4-mapped, local, multicast, documentation, transition and reserved IPv6 are excluded.
-  if(isIP(address)!==6)return false;
-  const normalized=address.toLowerCase();
-  return /^[23][0-9a-f]{3}:/.test(normalized)&&!/^200[12]:/.test(normalized)&&!/^2001:(?:0*:|0?db8:)/.test(normalized);
+  if(isIP(address)!==6||address.includes('%')||!globalIPv6.check(address,'ipv6'))return false;
+  return !specialIPv6.check(address,'ipv6')||reachableProtocolIPv6.check(address,'ipv6');
 }
 export async function publicWebUrl(value:unknown,resolveHost:Lookup=host=>lookup(host,{all:true,verbatim:true})):Promise<string|undefined>{
   if(typeof value!=='string'||value.length>8192||/[\u0000-\u0020\u007f]/.test(value))return;

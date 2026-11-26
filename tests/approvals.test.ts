@@ -45,6 +45,23 @@ test('approval grammar requires A identity and explicit scope, uses /appr, and s
   assert.deepEqual(approvalCommand('/approval'),{kind:'show'});
   for(const cmd of ['/approve A12 once','/appr once','/appr 12 once','/appr A0 once','/appr A1','/appr A1 1','/appr A1 workspace','/appr A1 once extra','/deny','/approval A999999999999999999999'])assert.equal(approvalCommand(cmd),undefined,cmd);
 });
+test('allow shortcuts have fixed scopes and no arguments, and shortcuts accept case-insensitive command names',()=>{
+  for(const [command,decision] of [['/ok',{allow:true,scope:'once'}],['/okc',{allow:true,scope:'conversation'}],['/okg',{allow:true,scope:'global'}],['/no',{allow:false}]] as const){
+    assert.deepEqual(approvalCommand(command),{kind:'decide',decision});
+    assert.deepEqual(approvalCommand('  '+command.toUpperCase()+'  '),{kind:'decide',decision});
+  }
+  for(const command of ['/okay','/ok A12','/ok once','/okc global','/okg extra','/nope','/ok\n/okg'])assert.equal(approvalCommand(command),undefined,command);
+});
+test('/no accepts the same denial instruction as /deny, preserving content and the existing length limit',()=>{
+  for(const reason of ['请换一种方法','不要执行\n改为解释结果','A12 请换一种方法','请保留“报告.csv”，不要运行 `rm`。','x'.repeat(20000)]){
+    const quick=approvalCommand('  /NO  '+reason+'  '),explicit=approvalCommand('/deny A12 '+reason);
+    assert.ok(quick?.kind==='decide'&&explicit?.kind==='decide');
+    assert.equal(quick.id,undefined);assert.deepEqual(quick.decision,explicit.decision);
+    assert.deepEqual(permissionForDecision(approvalFromSpec(trajectory,2,spec,command)!,quick.decision),{allow:false,scope:'PERMISSION_SCOPE_ONCE',userDenyInstruction:reason});
+  }
+  assert.deepEqual(approvalCommand('/no \n\t'),{kind:'decide',decision:{allow:false}});
+  assert.equal(approvalCommand('/no '+'x'.repeat(20001)),undefined);
+});
 function fixture(permission=structuredClone(spec),toolName?:string){
   const dom=new JSDOM('<body class="theme-standalone"><div class="agy-shell"></div></body>',{url:'https://127.0.0.1:12345/c/'+id,runScripts:'outside-only'});
   (dom.window as any).__APP_CONFIG__={csrfToken:'PRIVATE-CSRF'};

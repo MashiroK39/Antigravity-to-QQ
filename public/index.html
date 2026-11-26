@@ -486,7 +486,7 @@
             <p class="muted">同一账号下，每个私聊用户、每个群使用各自的 Antigravity 对话；不同 QQ 账号也彼此隔离。每个会话可跟随全局、使用普通助手或选用库中人设，保存后从下一轮生效。白名单用户可在私聊中单独发送 /new_session 新建对话，也可发送 /new_session 周末计划 指定名称。桥接须启用，本 QQ 会话的待核对任务须先处理；命令与消息统一排队，前面的任务完成后，会自动发送简短初始化消息并进行一次模型调用，确认新会话 UUID 后才切换当前私聊绑定。切换成功后的消息使用新会话，旧对话和该私聊的人设选择保留。若在 Antigravity 删除了已绑定对话，下一条 QQ 消息可在明确确认旧会话不存在后自动重建，保留人设选择；被删除的旧上下文无法恢复。</p>
             <p class="muted">私聊发送 /show 查看对话标题和项目名称，/switch 1 切换对话，/rename 1 新名称 修改标题。发送 /project 查看项目，/project 1 在项目中新建对话。</p>
             <p class="muted">模型提问会同步到 QQ：发送 /question 查看；/answer 2 选择，/answer text 内容 自定义，/answer skip 跳过。多选可写 /answer 1,3。群内须 @ 机器人，且仅原任务发起人可作答。</p>
-            <p class="muted">权限审批（命令、文件、网页、浏览器、下载和 MCP）会同步到 QQ：/approval 查看，/appr A12 once 仅本次允许，/appr A12 conversation 当前对话允许，/appr A12 global 全局允许，/deny A12 [替代说明] 拒绝。请使用实际编号及显示的授权范围；审批仅限白名单控制者私聊使用，群聊不可审批。</p>
+            <p class="muted">权限审批（命令、文件、网页、浏览器、下载和 MCP）会同步到 QQ：/approval 查看，/appr A12 once 仅本次允许，/appr A12 conversation 当前对话允许，/appr A12 global 全局允许，/deny A12 [替代说明] 拒绝。当前私聊仅有一项待审批时，可用 /ok 仅本次允许、/okc 当前对话允许、/okg 全局允许、/no [替代说明] 拒绝（例如 /no 请换一种方法）；多项时须指定 A 编号，授权范围以卡片为准。审批仅限白名单控制者私聊使用，群聊不可审批。</p>
           </div>
         </details>
 

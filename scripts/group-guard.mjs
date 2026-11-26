@@ -2,12 +2,13 @@
 import {DatabaseSync} from 'node:sqlite';
 import {lstatSync} from 'node:fs';
 import {GROUP_MARKER,GROUP_TOOL_DENIED,groupToolDecision} from '../src/group-guard-policy.ts';
+import {readUtf8Input} from '../src/utf8-input.ts';
 const args=process.argv.slice(2),event=args[3];
 const blocked=()=>event==='invocation'?{terminationBehavior:'terminate',injectSteps:[{errorMessage:{userMessage:'QQ 群聊保护状态不可用，已停止本轮执行。'}}]}:{decision:'deny',reason:GROUP_TOOL_DENIED};
 let output=blocked(),db;
 try{
   if(args.length!==4||args[0]!=='--database'||args[2]!=='--event'||!['tool','invocation'].includes(event))throw Error('Invalid hook arguments');
-  let text='';for await(const chunk of process.stdin){text+=chunk;if(Buffer.byteLength(text)>1024*1024)throw Error('Input too large');}
+  const text=await readUtf8Input(process.stdin,1024*1024);
   const input=JSON.parse(text),id=input.conversationId;
   if(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))throw Error('Invalid conversation');
   const stat=lstatSync(args[1]);if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1)throw Error('Invalid policy database');

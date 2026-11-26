@@ -44,6 +44,129 @@ function fixture(path=':memory:',desktop=new Desktop()){
     return store.approvalAudit(store.list()[0].id)[0];
   },async close(){await coordinator.shutdown();store.close();}};
 }
+for(const [command,decision] of [['/ok',{allow:true,scope:'once'}],['/okc',{allow:true,scope:'conversation'}],['/okg',{allow:true,scope:'global'}],['/no',{allow:false}]] as const)
+test(`${command} decides the only private approval once and preserves scope, actor and audit`,async t=>{
+  const f=fixture();t.after(()=>f.close());const saved=await f.start();
+  assert.match(f.qq.calls.find(c=>c.text.includes(`[A${saved.id}]`))!.text,/\/ok.*\/okc.*\/okg.*\/no/);
+  const input=msg('shortcut',command);await f.coordinator.receive(input);await f.coordinator.receive(input);
+  assert.equal(f.desktop.submissions.length,1);assert.deepEqual(f.desktop.submissions[0].decision,decision);
+  const audit=f.store.approvalAudit(f.store.list()[0].id)[0];
+  assert.equal(audit.actorId,'67890');assert.equal(audit.outcome,'submitted');assert.deepEqual(audit.decision,decision);
+  assert.equal(f.desktop.calls,1);assert.equal(f.store.list().length,1);
+  await f.coordinator.receive(msg('different-id',command));assert.equal(f.desktop.submissions.length,1);
+  f.desktop.complete();await f.coordinator.flushReplies();f.advance();await f.coordinator.flushReplies();
+  assert.equal(f.store.list()[0].status,'completed');
+});
+
+for(const action of ['read_file','write_file','read_url','execute_url','download_url','mcp','unsandboxed'] as ApprovalAction[])
+test(`/ok uses the existing typed ${action} permission path`,async t=>{
+  const f=fixture();t.after(()=>f.close());
+  f.desktop.snapshot.approvals=[approvalFromSpec(approval.trajectoryId,2,{resource:{action,target:action.endsWith('file')?'E:\\fixture.txt':action==='mcp'?'service/query':action==='unsandboxed'?'Get-Date':'https://example.com'}},{})!];
+  await f.start();await f.coordinator.receive(msg('shortcut','/ok'));
+  assert.equal(f.desktop.submissions.length,1);assert.equal(f.desktop.submissions[0].approval.action,action);
+  assert.deepEqual(f.desktop.submissions[0].decision,{allow:true,scope:'once'});
+});
+
+test('shortcuts never guess among several pending approvals or turn malformed and empty shortcuts into model messages',async t=>{
+  const f=fixture();t.after(()=>f.close());
+  for(const text of ['/ok','/okc','/okg','/no','/no 请换一种方法'])await f.coordinator.receive(msg('empty'+text,text));
+  assert.equal(f.store.list().length,0);assert.match(f.qq.calls.at(-1)!.text,/没有待审批/);
+  f.desktop.snapshot.approvals!.push({...structuredClone(approval),stepIndex:3,command:'Get-Location'});await f.start();
+  for(const text of ['/ok','/okc','/okg','/no','/no 请换一种方法']){
+    await f.coordinator.receive(msg('multiple'+text,text));assert.match(f.qq.calls.at(-1)!.text,/多项待审批/);
+  }
+  for(const text of ['/ok once','/ok A1','/okg global','/nope'])await f.coordinator.receive(msg(text,text));
+  assert.equal(f.desktop.submissions.length,0);assert.equal(f.store.list().length,1);
+});
+
+test('shortcut scopes are limited by the native card and unavailable choices never fall back to a broader grant',async t=>{
+  const f=fixture();t.after(()=>f.close());f.desktop.snapshot.approvals![0].scopes=['once'];const a=await f.start();
+  const card=f.qq.calls.find(c=>c.text.includes(`[A${a.id}]`))!.text;
+  assert.match(card,/\/ok 仅本次/);assert.doesNotMatch(card,/\/okc|\/okg/);
+  await f.coordinator.receive(msg('conversation','/okc'));await f.coordinator.receive(msg('global','/okg'));
+  assert.equal(f.desktop.submissions.length,0);assert.equal(f.store.approvalAudit(f.store.list()[0].id)[0].decision,null);
+  await f.coordinator.receive(msg('once','/ok'));assert.equal(f.desktop.submissions.length,1);
+});
+
+test('shortcuts are private-only, source/account scoped, paused-aware and reject attachments',async t=>{
+  const f=fixture();t.after(()=>f.close());await f.start();
+  for(const command of ['/ok','/okc','/okg','/no','/no 请换一种方法']){
+    await f.coordinator.receive(msg('other'+command,command,{userId:'99999'}));
+    await f.coordinator.receive(msg('bot'+command,command,{selfId:'54321'}));
+    await f.coordinator.receive(msg('unauthorized'+command,command,{userId:'22222'}));
+    await f.coordinator.receive(msg('image'+command,command,{images:[{file:'fixture.png'}]}));
+    await f.coordinator.receive(msg('file'+command,command,{files:[{id:'fixture',name:'test.txt'}]}));
+    await f.coordinator.receive(msg('group'+command,command,{kind:'group',groupId:'55555',mentioned:true}));
+    assert.match(f.qq.calls.at(-1)!.text,/群聊不支持权限审批/);
+  }
+  f.config.enabled=false;await f.coordinator.receive(msg('paused','/ok'));assert.match(f.qq.calls.at(-1)!.text,/桥接已暂停/);
+  assert.equal(f.desktop.submissions.length,0);assert.equal(f.store.list().length,1);
+});
+
+test('/no with an alternative instruction denies once, records the instruction and continues the same task',async t=>{
+  const f=fixture();t.after(()=>f.close());const saved=await f.start(),reason='请换一种方法\n不要执行这条命令，保留“报告.csv”。';
+  const input=msg('deny-with-reason','/no '+reason);await f.coordinator.receive(input);await f.coordinator.receive(input);
+  assert.equal(f.desktop.submissions.length,1);assert.deepEqual(f.desktop.submissions[0],{approval,decision:{allow:false,reason}});
+  const audit=f.store.approvalAudit(saved.taskId)[0];
+  assert.equal(audit.actorId,'67890');assert.equal(audit.outcome,'submitted');assert.deepEqual(audit.decision,{allow:false,reason});
+  assert.equal(f.store.list().length,1);assert.equal(f.desktop.calls,1);
+  f.desktop.complete();await f.coordinator.flushReplies();f.advance();await f.coordinator.flushReplies();
+  assert.equal(f.store.get(saved.taskId)!.status,'completed');
+  assert.equal(f.qq.calls.filter(c=>c.text.includes('命令审批后的最终回复。')).length,1);
+});
+
+test('a newly appeared desktop approval prevents a shortcut from deciding a stale singleton',async t=>{
+  const f=fixture();t.after(()=>f.close());await f.start();
+  f.desktop.snapshot.approvals!.push({...structuredClone(approval),stepIndex:3,command:'Get-Location'});
+  await f.coordinator.receive(msg('shortcut','/ok'));assert.equal(f.desktop.submissions.length,0);
+  assert.equal(f.store.approvalAudit(f.store.list()[0].id).filter(a=>a.status==='pending').length,2);
+  assert.match(f.qq.calls.at(-1)!.text,/项目已变化|多项/);
+});
+
+test('a changed approval invalidates the shortcut instead of approving the replacement',async t=>{
+  const f=fixture();t.after(()=>f.close());const old=await f.start();f.desktop.snapshot.approvals![0].command='Different command';
+  await f.coordinator.receive(msg('old','/ok'));assert.equal(f.desktop.submissions.length,0);
+  const list=f.store.approvalAudit(f.store.list()[0].id);assert.equal(list[0].id,old.id);assert.equal(list[0].status,'closed');assert.equal(list[1].status,'pending');
+  await f.coordinator.receive(msg('old','/ok'));assert.equal(f.desktop.submissions.length,0,'replayed QQ message must not approve a newer request');
+  await f.coordinator.receive(msg('new','/ok'));assert.equal(f.desktop.submissions.length,1);assert.equal(f.desktop.submissions[0].approval.command,'Different command');
+});
+
+test('concurrent shortcuts submit once and a lost native receipt never enables an implicit retry',async t=>{
+  const f=fixture();t.after(()=>f.close());await f.start();let release!:(value:QuestionSubmission)=>void;
+  f.desktop.onDecide=()=>new Promise(resolve=>{release=resolve;});
+  const first=f.coordinator.receive(msg('first','/ok'));await until(()=>f.desktop.submissions.length===1);
+  await f.coordinator.receive(msg('concurrent','/no'));assert.equal(f.desktop.submissions.length,1);
+  assert.match(f.qq.calls.at(-1)!.text,/提交中|待核对/);release({status:'uncertain'});await first;
+  await f.coordinator.receive(msg('retry','/okg'));assert.equal(f.desktop.submissions.length,1);assert.match(f.qq.calls.at(-1)!.text,/待核对/);
+});
+
+test('revoking the controller during shortcut preflight leaves the approval untouched',async t=>{
+  const f=fixture();t.after(()=>f.close());await f.start();const read=f.desktop.readQuestions.bind(f.desktop);
+  f.desktop.readQuestions=async()=>{const snapshot=await read();f.config.allowedUserIds=[];return snapshot;};
+  await f.coordinator.receive(msg('shortcut','/ok'));assert.equal(f.desktop.submissions.length,0);
+  assert.equal(f.store.approvalAudit(f.store.list()[0].id)[0].decision,null);
+});
+
+test('shortcut uniqueness covers all waiting histories in the same private chat',async t=>{
+  const f=fixture();t.after(()=>f.close());await f.start();
+  const otherBinding={...binding,conversationKey:'id:cccccccc-1111-2222-3333-dddddddddddd'};
+  const task=f.store.enqueue(msg('second-history','Another waiting task'))!;f.store.update(task.id,'waiting');
+  f.store.replaceSessionBinding(task.route,otherBinding,binding);
+  f.store.watchApprovals(task,otherBinding,0,'Another waiting task',[structuredClone(approval)]);
+  await f.coordinator.receive(msg('shortcut','/ok'));
+  assert.equal(f.desktop.submissions.length,0);assert.match(f.qq.calls.at(-1)!.text,/多项待审批/);
+});
+
+test('the unique pending approval can be decided by shortcut after restarting the bridge',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'agy-shortcut-restart-')),path=join(dir,'bridge.sqlite'),desktop=new Desktop();let f=fixture(path,desktop);
+  try{
+    const saved=await f.start();await f.close();f=fixture(path,desktop);f.store.recover();
+    await f.coordinator.receive(msg('shortcut-after-restart','/ok'));
+    assert.equal(desktop.submissions.length,1);assert.deepEqual(desktop.submissions[0].decision,{allow:true,scope:'once'});
+    assert.equal(f.store.approvalAudit(saved.taskId)[0].outcome,'submitted');
+  }finally{await f.close();rmSync(dir,{recursive:true,force:true});}
+});
+
 for(const action of ['read_file','write_file','read_url','execute_url','download_url','mcp'] as ApprovalAction[])test(`${action} presents a typed QQ approval card, accepts /appr once and continues the same task`,async t=>{
   const f=fixture();t.after(()=>f.close());
   const target=action.endsWith('file')?'E:\\QQ shared\\报告.csv':action==='mcp'?'database/query':'https://example.com/path';
@@ -65,8 +188,9 @@ test('QQ cards suppress unavailable once and persistence options instead of crea
   const saved=await f.start(),card=f.qq.calls.find(c=>c.text.includes(`[A${saved.id}]`))!.text;
   assert.ok(card.includes(`/appr A${saved.id} conversation`));assert.ok(card.includes('read_file(E:\\example.txt)'));
   assert.ok(!card.includes(`/appr A${saved.id} once`));assert.ok(!card.includes(`/appr A${saved.id} global`));
+  await f.coordinator.receive(msg('invalid-shortcut','/ok'));assert.equal(f.desktop.submissions.length,0);
   await f.coordinator.receive(msg('invalid',`/appr A${saved.id} once`));assert.equal(f.desktop.submissions.length,0);
-  await f.coordinator.receive(msg('allow',`/appr A${saved.id} conversation`));assert.equal(f.desktop.submissions.length,1);
+  await f.coordinator.receive(msg('allow','/okc'));assert.equal(f.desktop.submissions.length,1);
 });
 
 test('QQ /appr bypasses waiting queue, records exact scope and controller, and delivers final response once',async t=>{

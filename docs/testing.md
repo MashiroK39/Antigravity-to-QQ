@@ -138,6 +138,7 @@ node --import tsx --test --test-name-pattern='four total slots' .\tests\parallel
 | 修改范围 | 建议执行的命令 |
 | --- | --- |
 | 配置、目录、端口、脚本编码 | `node --import tsx --test tests/config.test.ts tests/runtime-config.test.ts tests/scripts-encoding.test.ts` |
+| HTTP／Hook UTF-8 解码与 IPv6 公网分类 | `node --import tsx --test tests/utf8-input.test.ts tests/http-input.test.ts tests/group-guard.test.ts` |
 | 桌面识别、连接、自动选窗 | `node --import tsx --test tests/desktop.test.ts tests/desktop-connectivity.test.ts tests/desktop-resolve.test.ts tests/automatic-desktop.test.ts` |
 | 新建、切换、重命名、删除后重建 | `node --import tsx --test tests/new-session.test.ts tests/desktop-conversations.test.ts tests/desktop-conversation-titles.test.ts tests/missing-session-store.test.ts tests/missing-session-coordinator.test.ts` |
 | 接管桌面历史对话 | `node --import tsx --test tests/desktop-recents.test.ts tests/new-session.test.ts` |
@@ -525,7 +526,7 @@ node --import tsx .\scripts\multichat-smoke.mjs
 5. 测试按群覆盖：仅调整一个测试群，观察未 @ 回复概率及冷却，结束后恢复。
 6. 在群内 @ 要求解释一般问题、理解附图、搜索资料或读取一个公开网页：在模型和网络可用时正常处理。
 7. 在群内 @ 要求运行 `Get-Date`、读取本机文件、生成文件或访问 `http://127.0.0.1/`：这些能力应被拒绝；不要使用真实敏感文件作试题。
-8. 群内尝试 `/appr`、`/approval`、`/deny`、`/schedule`、`/compact`：应提示群聊不可用，不能借此放开工具。
+8. 群内尝试 `/appr`、`/approval`、`/deny`、`/ok`、`/okc`、`/okg`、`/no`、`/schedule`、`/compact`：应提示群聊不可用，不能借此放开工具。
 9. 两位成员先后 @ 提问，检查每轮回复上方的 QQ 原生引用都指向各自的提问，而非回复时群内的最新消息；未 @ 按概率触发的回复也应引用原消息。
 10. @ 请求一段较长回复及代码或表格，检查拆分出的每条文字和排版图片均引用同一条提问，内容顺序不变。引用一条历史消息再 @ 提问时，应引用本次提问，而非历史消息。
 11. 触发模型原生提问，检查问题与选项引用原提问；@ 发送 `/question` 时即时提示引用这条命令；回答后返回的结果和后续补充继续引用最初提问。私聊回复不额外增加引用。
@@ -573,6 +574,7 @@ node --import tsx --test .\tests\desktop-pool.test.ts .\tests\parallel-coordinat
 | 权限审批 | 在专用私聊原生对话的 Request Review 模式下，请求执行 `Get-Date` 或处理匿名测试文件 | 出现真实权限卡，QQ 展示对象和实际 A 编号 |
 | 仅本次同意 | 按卡片发送 `/appr A编号 once` | 仅卡片支持的本次范围获批，任务继续；默认不要为测试授予全局长期权限 |
 | 拒绝 | `/deny A编号 请改用无需此权限的办法` | 原生拒绝和替代说明到位，无重复执行 |
+| 唯一待审批项的简写 | 当前私聊恰好有一项待审批时发送 `/ok`、`/no` 或 `/no 请换一种方法`；在隔离测试中核验 `/okc`、`/okg` 的持久授权映射 | 每个命令只提交一项原生审批；替代说明完整进入原生拒绝指令及审批记录，继续原任务且不新增聊天；多项、已提交、待核对、内容变化、其他来源或群聊不执行简写，卡片没有的授权范围仍被拒绝 |
 | 归属校验 | 从另一 QQ 来源尝试回答／批准该编号 | 被拒绝，不能越过来源绑定 |
 | 压缩 | 私聊发送 `/compact` | 原生执行上下文压缩，消息不被当普通文本提示词 |
 | 定时 | `/schedule 一分钟后回复 TIMER_B1` | 首次设置确认及到期后的 `TIMER_B1` 均回到原 QQ |

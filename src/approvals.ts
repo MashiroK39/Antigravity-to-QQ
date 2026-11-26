@@ -68,9 +68,17 @@ export function permissionForDecision(approval:DesktopApproval,decision:Approval
   return {allow:true,scope,...(decision.scope!=='once'?{persistGrants:{allow:[approval.rule]}}:{})};
 }
 
-export const APPROVAL_USAGE='查看：/approval；仅本次允许：/appr A12 once；当前对话允许：/appr A12 conversation；全局允许：/appr A12 global；拒绝：/deny A12 [替代说明]。请使用实际审批编号与显示的可用范围。';
-export function approvalCommand(command:string):{kind:'show';id?:number}|{kind:'decide';id:number;decision:ApprovalDecision}|undefined{
+export const APPROVAL_USAGE='查看：/approval；仅本次允许：/appr A12 once；当前对话允许：/appr A12 conversation；全局允许：/appr A12 global；拒绝：/deny A12 [替代说明]。当前私聊仅有一项待审批时，可用 /ok（仅本次）、/okc（当前对话）、/okg（全局）或 /no [替代说明]（拒绝），例如 /no 请换一种方法。允许简写不带参数；请使用审批卡显示的可用范围，多项待审批时须指定 A 编号。';
+export function approvalCommand(command:string):{kind:'show';id?:number}|{kind:'decide';id?:number;decision:ApprovalDecision}|undefined{
   const text=command.trim();
+  const quick=/^\/(ok|okc|okg)$/i.exec(text)?.[1].toLowerCase();
+  if(quick)return {kind:'decide',decision:{allow:true,scope:quick==='ok'?'once':quick==='okc'?'conversation':'global'}};
+  const quickDeny=/^\/no(?:\s+([\s\S]+))?$/i.exec(text);
+  if(quickDeny){
+    const reason=quickDeny[1]?.trim();
+    if((reason?.length??0)>20000)return;
+    return {kind:'decide',decision:{allow:false,...(reason?{reason}:{})}};
+  }
   const show=/^\/approval(?:\s+A([1-9][0-9]*))?$/i.exec(text);
   const allow=/^\/appr\s+A([1-9][0-9]*)\s+(once|conversation|global)$/i.exec(text);
   const deny=/^\/deny\s+A([1-9][0-9]*)(?:\s+([\s\S]+))?$/i.exec(text);

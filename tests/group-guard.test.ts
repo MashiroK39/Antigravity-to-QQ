@@ -32,19 +32,76 @@ test('public webpage checks reject local networks, alternative IP spellings, cre
   assert.equal(await publicWebUrl('https://example.com',async()=>[{address:'142.250.72.14'},{address:'192.168.1.1'}]),undefined);
   assert.equal(await publicWebUrl('https://example.com',async()=>{throw Error('DNS failure');}),undefined);
 });
+test('IPv6 CIDR classification accepts public 2001 ranges without admitting special-purpose neighbors',()=>{
+  const allowed=['2001:4860:4860::8888','2001:da8::1','2001:200::1','2001:1::1','2001:1::2','2001:1::3','2001:3::1','2001:4:112::1','2001:20::1','2001:2f:ffff::1','2001:30::1','2001:3f:ffff::1','2001:DB9::1','2003::1','2606:4700:4700::1111','2620:4f:8000::1','3ffe:ffff::1','3ffe:ffff:ffff:ffff:ffff:ffff:ffff:ffff','3fff:1000::1'];
+  const denied=['::','::1','::ffff:192.168.1.1','::ffff:8.8.8.8','64:ff9b::0808:0808','64:ff9b:1::1','100::1','100:0:0:1::1','2001::1','2001:0:ffff::1','2001:1::','2001:1::4','2001:2::1','2001:2:ffff::1','2001:4:111:ffff::1','2001:4:113::1','2001:10::1','2001:1f:ffff::1','2001:40::1','2001:1ff:ffff::1','2001:db8::1','2001:0DB8:ffff::1','2002::1','2002:ffff:ffff::1','3fff::','3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff','3fff:0fff::1','4000::1','5f00::1','fc00::1','fdff::1','fe80::1','ff02::1','2001:4860::8888%interface','invalid'];
+  for(const address of allowed)assert.equal(publicAddress(address),true,address);
+  for(const address of denied)assert.equal(publicAddress(address),false,address);
+});
+
+test('public web checks accept public IPv6 literals and dual-stack DNS but reject mixed private results',async()=>{
+  const lookup=async()=>[{address:'142.250.72.14'},{address:'2001:4860:4860::8888'}];
+  assert.equal(await publicWebUrl('https://example.com/article',lookup),'https://example.com/article');
+  assert.equal(await publicWebUrl('https://[2001:4860:4860::8888]/article',lookup),'https://[2001:4860:4860::8888]/article');
+  assert.equal((await groupToolDecision({name:'read_url_content',args:{Url:'https://example.com'}},lookup)).decision,'auto_approve');
+  assert.equal((await groupToolDecision({name:'search_web',args:{query:'公开资料',domain:'example.com'}},lookup)).decision,'auto_approve');
+  for(const address of ['fd00::1','::1','::ffff:127.0.0.1','2001:db8::1','3fff::1']){
+    assert.equal(await publicWebUrl('https://example.com',async()=>[{address:'2001:4860::1'},{address}]),undefined,address);
+    assert.equal(await publicWebUrl('https://['+address+']/',lookup),undefined,address);
+  }
+  assert.equal(await publicWebUrl('https://example.com',async()=>[]),undefined);
+});
 async function fixture(t:any){
   const root=await mkdtemp(join(tmpdir(),'agy-group-guard-')),path=join(root,'bridge.sqlite'),store=new Store(path),custom=join(root,'custom');
   t.after(async()=>{store.close();assert.equal(dirname(resolve(root)),resolve(tmpdir()));assert.ok(basename(root).startsWith('agy-group-guard-'));await rm(root,{recursive:true,force:true});});
   const route={selfId:'12345',kind:'group' as const,groupId:'55555',userId:'67890'};
   const task=store.enqueue({...route,messageId:'one',text:'test group',segments:[]})!,ticket=store.groupGuardTicket(task.id);
-  async function run(input:unknown,event='tool',database=path){
+  async function run(input:unknown,event='tool',database=path,splitAt?:number){
     return new Promise<any>((done,fail)=>{
-      const child=spawn(process.execPath,['scripts/group-guard.mjs','--database',database,'--event',event],{cwd:process.cwd(),windowsHide:true,stdio:['pipe','pipe','pipe']});let output='';
-      child.stdout.on('data',chunk=>output+=chunk);child.stderr.resume();child.on('error',fail);child.on('exit',code=>{try{assert.equal(code,0);done(JSON.parse(output));}catch(error){fail(error);}});child.stdin.end(JSON.stringify(input));
+      const bytes=Buffer.isBuffer(input)?input:Buffer.from(JSON.stringify(input)),args=['--database',database,'--event',event];
+      // Deterministic native stdin chunks, independent of OS pipe coalescing. Import the actual hook.
+      const wrapper=`const bytes=Buffer.from(process.argv[1],'base64'),cut=Number(process.argv[2]),args=process.argv.slice(3);process.argv=[process.execPath,'scripts/group-guard.mjs',...args];Object.defineProperty(process.stdin,Symbol.asyncIterator,{value:async function*(){yield bytes.subarray(0,cut);yield bytes.subarray(cut);}});await import('./scripts/group-guard.mjs');`;
+      const child=spawn(process.execPath,splitAt===undefined?['scripts/group-guard.mjs',...args]:['--input-type=module','-e',wrapper,bytes.toString('base64'),String(splitAt),...args],{cwd:process.cwd(),windowsHide:true,stdio:['pipe','pipe','pipe']});let output='';
+      child.stdout.on('data',chunk=>output+=chunk);child.stderr.resume();child.on('error',fail);child.on('exit',code=>{try{assert.equal(code,0);done(JSON.parse(output));}catch(error){fail(error);}});child.stdin.end(splitAt===undefined?bytes:undefined);
     });
   }
   return {root,path,store,task,ticket,run,custom};
 }
+
+test('native hook preserves split UTF-8 in its audit and malformed input fails closed without side effects',async t=>{
+  const f=await fixture(t),id=randomUUID();
+  f.store.guardGroupConversation({endpoint:'http://127.0.0.1:9222',targetId:'fixture',targetTitle:'fixture',conversationKey:'id:'+id,conversationTitle:'fixture'});
+  const name='未知工具😀',bytes=Buffer.from(JSON.stringify({conversationId:id,toolCall:{name,args:{}}}));
+  assert.equal((await f.run(bytes,'tool',f.path,bytes.indexOf(Buffer.from('未'))+1)).decision,'deny');
+  const db=new DatabaseSync(f.path,{readOnly:true});
+  try{assert.equal(db.prepare('SELECT tool_name FROM group_guard_audit').get()!.tool_name,name);}finally{db.close();}
+  // Invalid bytes inside a JSON string must not become a replacement character and reach policy evaluation.
+  const serialized=Buffer.from(JSON.stringify({conversationId:id,toolCall:{name:'search_web',args:{query:'bad'}}})),cut=serialized.indexOf(Buffer.from('bad'));
+  const invalid=Buffer.concat([serialized.subarray(0,cut),Buffer.from([0x80]),serialized.subarray(cut+3)]);
+  assert.equal((await f.run(invalid,'tool')).decision,'deny');
+  assert.equal((await f.run(invalid,'invocation')).terminationBehavior,'terminate');
+  const audit=new DatabaseSync(f.path,{readOnly:true});
+  try{assert.equal(audit.prepare('SELECT COUNT(*) AS count FROM group_guard_audit').get()!.count,1);}finally{audit.close();}
+});
+
+test('native hook enforces the 1 MiB input bound',async t=>{
+  const f=await fixture(t),id=randomUUID();
+  f.store.guardGroupConversation({endpoint:'http://127.0.0.1:9222',targetId:'fixture',targetTitle:'fixture',conversationKey:'id:'+id,conversationTitle:'fixture'});
+  const input=JSON.stringify({conversationId:id,toolCall:{name:'ask_question',args:{}},padding:''});
+  const exact=Buffer.from(input.replace('"padding":""','"padding":"'+'x'.repeat(1024*1024-Buffer.byteLength(input))+'"'));
+  assert.equal(exact.length,1024*1024);assert.equal((await f.run(exact)).decision,'allow');
+  assert.equal((await f.run(Buffer.concat([exact,Buffer.from(' ')]))).decision,'deny');
+});
+
+test('group readiness detects modifications to the shared UTF-8 decoder',async t=>{
+  const f=await fixture(t),root=join(f.root,'project');
+  for(const file of ['scripts/group-guard.mjs','src/group-guard-policy.ts','src/utf8-input.ts']){
+    const destination=join(root,file);await mkdir(dirname(destination),{recursive:true});await writeFile(destination,await readFile(resolve(file)));
+  }
+  const guard=new GroupGuard(f.path,root,f.custom);await guard.start();await guard.assertReady();
+  const decoder=join(root,'src/utf8-input.ts');await writeFile(decoder,(await readFile(decoder,'utf8'))+'\n// changed\n');
+  await assert.rejects(guard.assertReady(),/保护未就绪/);
+});
 test('first-turn ticket registers the UUID before execution, survives restart and cannot be disabled by later text',async t=>{
   const f=await fixture(t),id=randomUUID();
   assert.equal(f.store.groupGuardTicket(f.task.id),f.ticket);

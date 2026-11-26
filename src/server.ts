@@ -16,6 +16,7 @@ import { createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { DatabaseBackups, DatabaseBackupError } from './database-backup.js';
 import { loadDashboardAssets } from './dashboard-assets.js';
+import { readUtf8Input, Utf8InputError } from './utf8-input.js';
 
 const json = (response: ServerResponse, value: unknown, status=200) => {
   response.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
@@ -23,8 +24,12 @@ const json = (response: ServerResponse, value: unknown, status=200) => {
 };
 async function body(request: IncomingMessage): Promise<Record<string,unknown>> {
   if (!request.headers['content-type']?.startsWith('application/json')) throw new Error('需要 application/json');
-  let value='';
-  for await (const chunk of request) { value += chunk; if (Buffer.byteLength(value)>100_000) throw new Error('请求过大'); }
+  let value:string;
+  try{value=await readUtf8Input(request,100_000);}
+  catch(error){
+    if(error instanceof Utf8InputError)throw new Error(error.reason==='size'?'请求过大':'请求必须为有效 UTF-8');
+    throw error;
+  }
   const parsed=JSON.parse(value || '{}');
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('请求必须为 JSON 对象');
   return parsed;

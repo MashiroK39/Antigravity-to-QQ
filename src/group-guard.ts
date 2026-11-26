@@ -17,7 +17,7 @@ export class GroupGuard {
   constructor(private readonly databasePath:string,private readonly root=process.cwd(),customizationDirectory=join(homedir(),'.gemini','config')){
     this.hooksPath=join(customizationDirectory,'hooks.json');
     this.runner=resolve(root,'scripts/group-guard.mjs');
-    this.files=[this.runner,resolve(root,'src/group-guard-policy.ts')];
+    this.files=[this.runner,resolve(root,'src/group-guard-policy.ts'),resolve(root,'src/utf8-input.ts')];
   }
   private async read(){
     const stat=await lstat(this.hooksPath).catch(error=>{if(missing(error))return;throw error;});

@@ -84,8 +84,10 @@ export class QuestionRelay {
       if(a.scopes.includes('conversation'))rows.push(`当前 Antigravity 对话内允许此规则：/appr A${saved.id} conversation`);
       if(a.scopes.includes('global'))rows.push(`Antigravity 全局允许此规则：/appr A${saved.id} global`);
       rows.push(`拒绝：/deny A${saved.id}`,`拒绝并提供替代说明：/deny A${saved.id} 请换一种方法`);
+      const quick=[...(a.scopes.includes('once')?['/ok 仅本次']:[]),...(a.scopes.includes('conversation')?['/okc 当前对话']:[]),...(a.scopes.includes('global')?['/okg 全局']:[]),'/no [替代说明] 拒绝，例如 /no 请换一种方法'];
+      rows.push('\n当前私聊仅有一项待审批时可简写：'+quick.join('；')+'。多项待审批时请指定 A 编号。');
     }else rows.push(saved.status==='submitted'?'\n审批决定已提交，等待 Antigravity 继续。':saved.status==='closed'?'\n此审批已结束。':'\n审批提交结果待核对，请在桌面查看；不会重复提交。');
-    rows.push(`\n查看：/approval A${saved.id}。审批仅限控制者白名单用户，群内须 @ 机器人。`);
+    rows.push(`\n查看：/approval A${saved.id}。审批仅限白名单控制者私聊使用，群聊不可审批。`);
     return rows.join('\n');
   }
   async notifyApproval(saved:SavedApproval,run:QuestionRun):Promise<void>{
@@ -159,7 +161,7 @@ export class QuestionRelay {
   }
   handle(message:IncomingMessage):false | Promise<boolean>{
     const command=message.text.trim();
-    if(/^\/(appr|deny|approval)(?:\s|$)/i.test(command))return this.handleApproval(message);
+    if(/^\/(appr|deny|approval|ok|okc|okg|no)(?:\s|$)/i.test(command))return this.handleApproval(message);
     if(!/^\/(answer|question)(?:\s|$)/i.test(command))return false;
     return this.handleQuestion(message,command);
   }
@@ -232,8 +234,19 @@ export class QuestionRelay {
     const args=approvalCommand(message.text);
     if(message.images?.length||message.files?.length||!args){await notice(APPROVAL_USAGE);return true;}
     if(args.kind==='decide'&&!this.hooks.available()){await notice('桥接已暂停，请先在管理页启用后再提交审批。');return true;}
-    const runs=this.store.questionRuns().filter(run=>run.task.session_key===sessionKey(message));
-    const matches=runs.flatMap(run=>this.store.approvalAudit(run.task.id).filter(a=>a.status!=='closed'&&(args.id===undefined||a.id===args.id)).map(approval=>({run,approval})));
+    const ownApprovals=()=>this.store.questionRuns().filter(run=>run.task.session_key===sessionKey(message))
+      .flatMap(run=>this.store.approvalAudit(run.task.id).filter(a=>a.status!=='closed').map(approval=>({run,approval})));
+    const quick=args.kind==='decide'&&args.id===undefined;
+    let matches=ownApprovals().filter(({approval})=>args.id===undefined||approval.id===args.id);
+    if(quick){
+      if(matches.some(({approval})=>approval.status==='submitting'||approval.status==='uncertain')){
+        await notice('当前私聊有审批提交中或结果待核对，简写指令未执行。请发送 /approval 并核对桌面状态，不会自动重试审批。');return true;
+      }
+      matches=matches.filter(({approval})=>approval.status==='pending');
+      if(matches.length!==1){
+        await notice(matches.length?'当前私聊有多项待审批，简写指令未执行。请发送 /approval 查看，并使用带 A 编号的 /appr 或 /deny。':'当前私聊没有待审批请求，简写指令未执行。请发送 /approval 查看；不会作为普通消息发送给 Antigravity。');return true;
+      }
+    }
     if(!matches.length){await notice('此审批已结束或不属于当前 QQ 来源。发送 /approval 查看待审批请求。');return true;}
     for(const {run,approval:listed} of matches){
       while(this.working.has(run.task.id))await this.currentWork.get(run.task.id)?.catch(()=>{});
@@ -254,6 +267,15 @@ export class QuestionRelay {
           if(args.kind==='show'){await notice(this.formatApproval(saved,run));return;}
           if(saved.status!=='pending'){
             await notice(saved.status==='submitted'?'审批决定已提交，等待 Antigravity 继续。':'审批提交结果待核对，请在桌面查看；不会重复提交。');return;
+          }
+          if(quick){
+            // Bind once before waiting for the task lock. Never retarget a later approval.
+            const active=ownApprovals(),pending=active.filter(({approval})=>approval.status==='pending');
+            if(pending.length!==1||pending[0].approval.id!==saved.id||
+                active.some(({approval})=>approval.status==='submitting'||approval.status==='uncertain')||snapshot.approvals?.length!==1){
+              for(const next of this.store.saveApprovals(run.task.id,snapshot.approvals??[]))await this.notifyApproval(next,run);
+              await notice('待审批项目已变化或存在多项请求，简写指令未执行。请发送 /approval 查看，并使用带 A 编号的 /appr 或 /deny。');return;
+            }
           }
           permissionForDecision(current,args.decision);
           if(this.stopping||!this.hooks.available()||!this.config.allowedUserIds.includes(message.userId))return;
