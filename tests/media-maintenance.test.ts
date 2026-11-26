@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, stat, utimes, writeFile } from '
 import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
+import {performance} from 'node:perf_hooks';
 import type { Config } from '../src/config.js';
 import { MediaCleanup } from '../src/media-cleanup.js';
 import { MediaMaintenance } from '../src/media-maintenance.js';
@@ -221,4 +222,72 @@ test('QQ login maintenance and pending adapter work block raw-cache deletion at 
     f.service.setQqMaintenance(false);plan=await f.service.preview('all');f.state.qqBusy=true;assert.equal((await f.service.cleanup(plan.planId)).deletedQqFiles,0);assert.equal(await exists(file),true);
     f.state.qqBusy=false;plan=await f.service.preview('all');assert.equal((await f.service.cleanup(plan.planId)).deletedQqFiles,1);assert.equal(await exists(file),false);
   }finally{await f.close()}
+});
+
+test('cleanup revision observes local writes, rollback and external commits without persistent triggers',async()=>{
+  const f=await fixture();let external:DatabaseSync|undefined;
+  try{
+    const before=f.store.mediaCleanupVersion(),item=await f.task();assert.notEqual(f.store.mediaCleanupVersion(),before);
+    const db=(f.store as any).db as DatabaseSync,v=f.store.mediaCleanupVersion();
+    db.exec('BEGIN');db.prepare("UPDATE tasks SET status='running' WHERE id=?").run(item.task.id);db.exec('ROLLBACK');
+    assert.notEqual(f.store.mediaCleanupVersion(),v,'Rollbacks may invalidate conservatively');assert.equal(f.store.mediaCleanupEligible(item.task.id,null),true);
+    external=new DatabaseSync(join(f.root,'fixture.sqlite'));const local=f.store.mediaCleanupVersion();external.prepare("UPDATE tasks SET status='running' WHERE id=?").run(item.task.id);
+    assert.notEqual(f.store.mediaCleanupVersion(),local);assert.equal(f.store.mediaCleanupEligible(item.task.id,null),false);
+    assert.deepEqual(db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'agy_cleanup_%'").all(),[]);
+  }finally{external?.close();await f.close();}
+});
+
+test('warm eligibility cannot survive local or external task and delivery changes before deletion',async()=>{
+  for(const mutation of ['local-task','external-task','external-delivery']){
+    const f=await fixture();let external:DatabaseSync|undefined;
+    try{
+      const item=await f.task({delivery:'sent'}),plan=await f.service.preview('all'),cleanup=f.bridge.cleanup.bind(f.bridge);let checks=0;
+      f.bridge.cleanup=options=>cleanup({...options,guard:id=>{
+        const ok=options.guard(id);
+        if(++checks===2){
+          if(mutation==='local-task')f.store.update(id,'running');
+          else{external=new DatabaseSync(join(f.root,'fixture.sqlite'));external.prepare(mutation==='external-task'?"UPDATE tasks SET status='running' WHERE id=?":"UPDATE deliveries SET status='uncertain' WHERE task_id=?").run(id);}
+        }
+        return ok;
+      }});
+      const result=await f.service.cleanup(plan.planId);assert.equal(result.deletedFiles,0,mutation);assert.equal(await exists(item.directory),true);assert.equal(f.store.get(item.task.id)!.media_cleaned_at,null);
+    }finally{external?.close();await f.close();}
+  }
+});
+
+test('new queued image references invalidate a warm QQ protection snapshot before unlink',async t=>{
+  const f=await fixture();try{
+    const file=await f.raw('a',2*HOUR),other=await f.raw('b',2*HOUR),plan=await f.service.preview('all'),qq=(f.service as any).qq,inspect=qq.inspect.bind(qq);let injected=false;
+    t.mock.method(qq,'inspect',async(...args:any[])=>{const result=await inspect(...args);if(!injected){injected=true;f.store.enqueue({selfId:'12345',kind:'private',userId:'54321',messageId:'new-reference',text:'queued',segments:[],images:[{file:'A'.repeat(32)+'.PNG'}]});}return result;});
+    const result=await f.service.cleanup(plan.planId);assert.equal(result.deletedQqFiles,1);assert.equal(await exists(file),true);assert.equal(await exists(other),false);
+  }finally{await f.close();}
+});
+
+test('same-policy settings notifications stop a cleanup with warm eligibility',async()=>{
+  const f=await fixture();try{
+    const item=await f.task(),plan=await f.service.preview('all'),cleanup=f.bridge.cleanup.bind(f.bridge);let checks=0;
+    f.bridge.cleanup=options=>cleanup({...options,guard:id=>{const result=options.guard(id);if(++checks===2)f.service.settingsChanged();return result;}});
+    assert.equal((await f.service.cleanup(plan.planId)).deletedFiles,0);assert.equal(await exists(item.directory),true);
+  }finally{await f.close();}
+});
+
+test('1000-image cleanup with 2000 historical tasks avoids repeated inventories and measures scan and event-loop cost',async t=>{
+  const f=await fixture();let timer:NodeJS.Timeout|undefined;
+  try{
+    const item=await f.task(),directory=join(item.directory,'generated');
+    for(let i=0;i<499;i++)await writeFile(join(directory,i+'.png'),png);
+    const ori=join(f.root,'runtime/snowcat/qq-data/12345/nt_qq/nt_data/Pic/2026-11/Ori');await mkdir(ori,{recursive:true});
+    for(let i=1;i<=500;i++){const path=join(ori,i.toString(16).padStart(32,'0')+'.png');await writeFile(path,png);await utimes(path,new Date(NOW-2*HOUR),new Date(NOW-2*HOUR));}
+    for(let i=0;i<2000;i++){const task=f.store.enqueue({selfId:'12345',kind:'private',userId:'54321',messageId:'history-'+i,text:'history',segments:[]})!;f.store.update(task.id,'completed');}
+    const db=(f.store as any).db as DatabaseSync,prepare=db.prepare;let selects=0,versions=0,scans=0,trees=0,qqInspections=0;
+    t.mock.method(db,'prepare',function(sql:string){if(/^\s*SELECT\b/i.test(sql))selects++;if(sql==='PRAGMA data_version')versions++;return prepare.call(db,sql);});
+    const scan=f.bridge.scan.bind(f.bridge),bridge=f.bridge as any,inspect=bridge.inspect.bind(bridge),qq=(f.service as any).qq,qi=qq.inspect.bind(qq);
+    t.mock.method(f.bridge,'scan',async(...args:any[])=>{scans++;return scan(...args);});
+    t.mock.method(bridge,'inspect',async(...args:any[])=>{trees++;return inspect(...args);});t.mock.method(qq,'inspect',async(...args:any[])=>{qqInspections++;return qi(...args);});
+    let last=performance.now(),maxDelay=0,heartbeats=0;timer=setInterval(()=>{const now=performance.now();maxDelay=Math.max(maxDelay,now-last-5);last=now;heartbeats++;},5);
+    const start=performance.now(),plan=await f.service.preview('all'),result=await f.service.cleanup(plan.planId),elapsed=performance.now()-start;
+    assert.equal(result.deletedFiles,1001,'1000 images plus the archived input manifest');assert.equal(result.deletedQqFiles,500);assert.equal(result.deletedTasks,1);assert.equal(result.errors,0);
+    assert.ok(selects<=8,'Only inventory, candidate and indexed target reads should remain: '+selects);assert.equal(scans,2);assert.ok(heartbeats>0);
+    t.diagnostic(JSON.stringify({images:1000,historicalTasks:2000,selects,versionChecks:versions,bridgeScans:scans,bridgeTreeInspections:trees,qqFileInspections:qqInspections,elapsedMs:Math.round(elapsed),maxEventLoopDelayMs:Math.round(maxDelay),heartbeats}));
+  }finally{if(timer)clearInterval(timer);await f.close();}
 });

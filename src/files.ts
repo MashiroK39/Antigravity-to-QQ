@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { lstat, stat, realpath, open, mkdir, writeFile, rename, opendir, rm, readFile } from 'node:fs/promises';
+import { lstat, realpath, open, mkdir, writeFile, rename, opendir, rm, readFile } from 'node:fs/promises';
 import { join, resolve, relative, isAbsolute, sep } from 'node:path';
 import type { IncomingFile, Route, TaskFile } from './types.js';
 import type { OneBotImageInfo } from './onebot.js';
 import { qqAdapterPaths } from './runtime-config.js';
+import {captureOutputBoundary,verifyOutputBoundary,verifyOutputSource,sameFileState,type OutputBoundary,type OutputSource} from './output-boundary.js';
 export const FILE_LIMITS = Object.freeze({ count: 4, perFile: 20 * 1024 * 1024, total: 50 * 1024 * 1024 });
 const blocked = /\.(exe|dll|com|scr|msi|msp|sys|drv|cpl|ocx|lnk|url|reg|bat|cmd|vbs|vbe|wsf|wsh|hta|ps1|psm1)$/i;
 export function fileName(name: unknown): string {
@@ -28,16 +29,12 @@ function count(files: unknown[]) {
 type Options = {
     signal?: AbortSignal;
 };
-type Output = {
-    path: string;
-    createdAt: number;
-    dev: number;
-    ino: number;
-};
+type Output = OutputBoundary;
 type Bytes = {
     bytes: Buffer;
     sha256: string;
     size: number;
+    source?:OutputSource;
 };
 /** Files are read from the isolated QQ cache and copied into an owned task batch. */
 export class FileStore {
@@ -68,15 +65,16 @@ export class FileStore {
             throw new Error('任务文件目录包含链接或已被替换。');
         return info;
     }
-    private async read(path: unknown, roots: string[], signal?: AbortSignal, since?: number): Promise<Bytes> {
+    private async read(path: unknown, roots: string[], signal?: AbortSignal, output?:Output): Promise<Bytes> {
         signal?.throwIfAborted();
+        if(output)await verifyOutputBoundary(output);
         if (!local(path))
             throw new Error('QQ 没有提供可信本地文件，请重新发送；不能使用消息中的网址。');
         const normalized = resolve(path), permitted = roots.filter(root => inside(root, normalized));
         if (!permitted.length)
             throw new Error('文件不在允许的本机缓存目录中。');
-        const info = await lstat(normalized), canonical = await realpath(normalized);
-        if (!info.isFile() || info.isSymbolicLink())
+        const info = await lstat(normalized,{bigint:true}), canonical = await realpath(normalized);
+        if (!info.isFile() || info.isSymbolicLink() || output&&info.nlink!==1n)
             throw new Error('文件必须是普通文件。');
         let allowed = false;
         for (const root of permitted)
@@ -86,13 +84,11 @@ export class FileStore {
             throw new Error('文件真实路径超出允许目录。');
         const handle = await open(canonical, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
         try {
-            const before = await handle.stat(), current = await stat(canonical);
-            if (!before.isFile() || before.ino !== current.ino || before.dev !== current.dev || await realpath(normalized) !== canonical)
+            const before = await handle.stat({bigint:true}), current = await lstat(canonical,{bigint:true});
+            if (!before.isFile() || !sameFileState(info,before) || !sameFileState(before,current) || await realpath(normalized) !== canonical)
                 throw new Error('读取期间文件来源已变化。');
-            if (before.size > FILE_LIMITS.perFile)
+            if (before.size > BigInt(FILE_LIMITS.perFile))
                 throw new Error('单个文件不能超过 20 MiB。');
-            if (since !== undefined && before.mtimeMs < since - 2)
-                throw new Error('输出文件早于本轮任务，不能回传。');
             const chunks: Buffer[] = [];
             let size = 0;
             for (;;) {
@@ -106,11 +102,12 @@ export class FileStore {
                     throw new Error('单个文件不能超过 20 MiB。');
                 chunks.push(chunk.subarray(0, bytesRead));
             }
-            const after = await handle.stat();
-            if (after.size !== before.size || size !== before.size || after.mtimeMs !== before.mtimeMs || after.ctimeMs !== before.ctimeMs)
+            const after = await handle.stat({bigint:true}),pathAfter=await lstat(normalized,{bigint:true});
+            if (!pathAfter.isFile()||pathAfter.isSymbolicLink()||!sameFileState(before,after)||!sameFileState(after,pathAfter)||BigInt(size)!==before.size)
                 throw new Error('文件仍在写入，请保存完成后再试。');
+            if(output)await verifyOutputBoundary(output);
             const bytes = Buffer.concat(chunks, size);
-            return { bytes, size, sha256: createHash('sha256').update(bytes).digest('hex') };
+            return { bytes, size, sha256: createHash('sha256').update(bytes).digest('hex'),...(output?{source:{path:normalized,identity:after}}:{}) };
         }
         finally {
             await handle.close();
@@ -118,7 +115,7 @@ export class FileStore {
     }
     private async commit(taskId: string, kind: 'incoming-files' | 'outgoing-files', items: Array<Bytes & {
         name: string;
-    }>, signal?: AbortSignal): Promise<TaskFile[]> {
+    }>, signal?: AbortSignal,verify?:()=>Promise<void>): Promise<TaskFile[]> {
         if (!items.length)
             return [];
         const parent = join(await this.taskDirectory(taskId), kind);
@@ -127,6 +124,7 @@ export class FileStore {
         await this.directory(parent);
         const id = randomUUID(), tmp = join(parent, '.' + id + '.partial'), dest = join(parent, id);
         await mkdir(tmp);
+        const temporaryBoundary=await captureOutputBoundary(this.root,tmp);
         try {
             const files: TaskFile[] = [];
             for (const [i, item] of items.entries()) {
@@ -138,13 +136,13 @@ export class FileStore {
             }
             await writeFile(join(tmp, 'manifest.json'), JSON.stringify({ version: 1, files }), { flag: 'wx', mode: 0o600, signal });
             await this.directory(parent);
+            await verify?.();
             signal?.throwIfAborted();
             await rename(tmp, dest);
             return files;
         }
         catch (e) {
-            if (inside(parent, tmp))
-                await rm(tmp, { recursive: true, force: true }).catch(() => { });
+            if (inside(parent, tmp))try{await verifyOutputBoundary(temporaryBoundary);await rm(tmp, { recursive: true, force: true });}catch{}
             throw e;
         }
     }
@@ -177,21 +175,38 @@ export class FileStore {
         await mkdir(parent).catch(e => { if (e.code !== 'EEXIST')
             throw e; });
         await this.directory(parent);
-        const path = join(parent, 'files'), createdAt = Date.now();
+        const path = join(parent, 'files');
         await mkdir(path);
-        const { dev, ino } = await this.directory(path);
-        this.outputs.set(taskId, { path, createdAt, dev, ino });
+        this.outputs.set(taskId, await captureOutputBoundary(this.root,path));
         return path;
     }
     async collectOutputs(taskId: string, options: Options = {}): Promise<TaskFile[]> {
+        options.signal?.throwIfAborted();
         const output = this.outputs.get(taskId);
         if (!output)
             throw new Error('本轮没有创建文件回传目录。');
-        const current = await this.directory(output.path);
-        if (current.ino !== output.ino || current.dev !== output.dev)
-            throw new Error('本轮输出文件目录已变化。');
-        const names: string[] = [];
-        for await (const entry of await opendir(output.path)) {
+        await verifyOutputBoundary(output);
+        const names=await this.outputNames(output.path,options.signal);
+        const items: Array<Bytes & {name:string}> = [];
+        let total = 0;
+        for (const name of names) {
+            const item = await this.read(join(output.path, name), [output.path], options.signal, output);
+            total += item.size;
+            if (total > FILE_LIMITS.total)
+                throw new Error('每轮文件总大小不能超过 50 MiB。');
+            items.push({ ...item, name });
+        }
+        const verify=async()=>{
+            await verifyOutputBoundary(output);for(const item of items)if(item.source)await verifyOutputSource(item.source);
+            if(JSON.stringify(await this.outputNames(output.path,options.signal))!==JSON.stringify(names))throw new Error('本轮输出文件列表已变化，请保存完成后重试。');
+        };
+        await verify();
+        return this.commit(taskId, 'outgoing-files', items, options.signal,verify);
+    }
+    private async outputNames(path:string,signal?:AbortSignal):Promise<string[]>{
+        const names:string[]=[];
+        for await (const entry of await opendir(path)) {
+            signal?.throwIfAborted();
             if (!entry.isFile() || entry.isSymbolicLink())
                 throw new Error('回传文件目录只能包含普通文件，请把代码目录打成 ZIP。');
             if (entry.name === 'manifest.json')
@@ -199,18 +214,7 @@ export class FileStore {
             names.push(fileName(entry.name));
             count(names);
         }
-        const items: Array<Bytes & {
-            name: string;
-        }> = [];
-        let total = 0;
-        for (const name of names.sort()) {
-            const item = await this.read(join(output.path, name), [output.path], options.signal, output.createdAt);
-            total += item.size;
-            if (total > FILE_LIMITS.total)
-                throw new Error('每轮文件总大小不能超过 50 MiB。');
-            items.push({ ...item, name });
-        }
-        return this.commit(taskId, 'outgoing-files', items, options.signal);
+        return names.sort();
     }
     async readStored(file: TaskFile): Promise<void> {
         const root = join(await realpath(this.root), 'data/media'), parts = relative(root, file.path).split(sep);

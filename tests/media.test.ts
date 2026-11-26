@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, readdir, rm, rmdir, symlink, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, rmdir, symlink, utimes, writeFile,rename,link } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { inspect } from 'node:util';
@@ -207,7 +207,7 @@ test('collect outputs reads only newly created task directory, verifies bytes, a
   } finally { await f.clean(); }
 });
 
-test('stageOutputs cannot read QQ inputs, other tasks, nested paths or stale copied output files', async () => {
+test('stageOutputs cannot read QQ inputs, other tasks or nested paths but accepts explicit delivery with an old mtime', async () => {
   const f = await fixture();
   try {
     const generated = await f.media.createOutputDirectory('task-12');
@@ -220,9 +220,30 @@ test('stageOutputs cannot read QQ inputs, other tasks, nested paths or stale cop
     const stale = join(generated, 'stale.png');
     await writeFile(stale, png);
     await utimes(stale, new Date(1000), new Date(1000));
-    await assert.rejects(f.media.collectOutputs('task-12'), hasCode('stale'));
-    assert.deepEqual((await readdir(join(f.root, 'data/media/task-12'))).sort(), ['generated']);
+    const [image]=await f.media.collectOutputs('task-12');assert.deepEqual(await readFile(image.path),png);assert.deepEqual(await f.media.readStoredImage(image),png);
   } finally { await f.clean(); }
+});
+
+test('atomic image saves with preserved timestamps succeed while hardlinks and replaced ancestors are rejected',async()=>{
+  const f=await fixture();try{
+    const path=await f.media.createOutputDirectory('atomic'),temp=join(path,'save.tmp');await writeFile(temp,png);await utimes(temp,new Date(1000),new Date(1000));await rename(temp,join(path,'final.png'));
+    assert.equal((await f.media.collectOutputs('atomic')).length,1);
+    const hard=await f.media.createOutputDirectory('hardlink'),source=await f.file('linked.png');await link(source,join(hard,'linked.png'));await assert.rejects(f.media.collectOutputs('hardlink'),hasCode('path'));
+    const ancestor=await f.media.createOutputDirectory('ancestor');await writeFile(join(ancestor,'ok.png'),png);const task=dirname(ancestor);await rename(task,task+'-old');await mkdir(task);await rename(join(task+'-old','generated'),ancestor);
+    await assert.rejects(f.media.collectOutputs('ancestor'),hasCode('output-directory'));
+  }finally{await f.clean();}
+});
+
+test('changes to an image or output entries after reading cannot be archived as a completed batch',async()=>{
+  for(const change of ['content','entry','directory','archive']){
+    const f=await fixture();try{
+      const path=await f.media.createOutputDirectory('changed');await writeFile(join(path,'one.png'),png);
+      const media=f.media as any,read=media.readImage.bind(media);let injected=false;
+      media.readImage=async(...args:any[])=>{const value=await read(...args);if(!injected&&change!=='archive'){injected=true;if(change==='content')await writeFile(join(path,'one.png'),gif);else if(change==='entry')await writeFile(join(path,'late.png'),png);else{await rename(path,path+'-old');await mkdir(path);await writeFile(join(path,'one.png'),png);}}return value;};
+      if(change==='archive'){const commit=media.commit.bind(media);media.commit=async(...args:any[])=>{await writeFile(join(path,'one.png'),gif);return commit(...args);};}
+      await assert.rejects(f.media.collectOutputs('changed'));assert.equal((await readdir(dirname(path))).some(name=>name.startsWith('outgoing-')),false);
+    }finally{await f.clean();}
+  }
 });
 
 test('output directories reject child directories, excess files and partial format failures', async () => {

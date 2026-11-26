@@ -149,22 +149,28 @@ export class SnowCatMediaCleanup {
     if (typeof options.guard !== 'function' || typeof options.protectedFiles !== 'function') throw failure('configuration');
     this.cleaning = true; this.plans.delete(preview);
     const result = { deletedFiles: 0, deletedBytes: 0, skippedFiles: 0, failedFiles: 0 };
+    let previous:readonly string[]|undefined,stems=new Set<string>();
+    const protectedIds=(values:readonly string[])=>{
+      // Mutable callbacks are always re-read. Maintenance supplies a frozen, versioned snapshot.
+      if(values!==previous||!Object.isFrozen(values)){stems=protectedStems(values);previous=values;}
+      return stems;
+    };
     try {
       for (let index = 0; index < plan.candidates.length; index++) {
         const candidate = plan.candidates[index];
         try {
           if (!await options.guard()) { result.skippedFiles += plan.candidates.length - index; break; }
-          if (protectedStems(await options.protectedFiles()).has(candidate.stem)) { result.skippedFiles++; continue; }
+          if (protectedIds(await options.protectedFiles()).has(candidate.stem)) { result.skippedFiles++; continue; }
           const current = await this.inspect(candidate);
           if (!sameFile(current, candidate.identity) || mtime(current) > Math.min(plan.cutoff, this.clock() - HOUR)) throw failure('changed');
           // Re-read live protections after asynchronous file checks. The final
           // metadata checks and unlink share one synchronous turn so bridge work
           // cannot start between its final guard and the unlink in this process.
-          if (protectedStems(await options.protectedFiles()).has(candidate.stem)) { result.skippedFiles++; continue; }
+          if (protectedIds(await options.protectedFiles()).has(candidate.stem)) { result.skippedFiles++; continue; }
           if (!await options.guard()) { result.skippedFiles += plan.candidates.length - index; break; }
           const final = this.finalAuthorization(options);
           if (!final.allowed) { result.skippedFiles += plan.candidates.length - index; break; }
-          if (protectedStems(final.protectedFiles).has(candidate.stem)) { result.skippedFiles++; continue; }
+          if (protectedIds(final.protectedFiles).has(candidate.stem)) { result.skippedFiles++; continue; }
           this.finalIdentityCheck(candidate);
           unlinkSync(candidate.path);
           result.deletedFiles++; result.deletedBytes += Number(candidate.identity.size);

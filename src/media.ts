@@ -1,17 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { qqAdapterPaths } from './runtime-config.js';
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, opendir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, opendir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { DesktopImage, IncomingImage, Route } from './types.js';
+import {captureOutputBoundary,verifyOutputBoundary,verifyOutputSource,sameFileState,type OutputBoundary,type OutputSource} from './output-boundary.js';
 
 export const MEDIA_LIMITS = Object.freeze({ count: 4, perImage: 10 * 1024 * 1024, total: 25 * 1024 * 1024 });
 export type ImageInfo = { file?: string; url?: string; file_size?: string | number; file_name?: string };
 export type GetImage = (route: Route, file: string) => Promise<ImageInfo>;
 export type MediaOptions = { rootDir: string; qqCacheRoots?: string[]; timeoutMs?: number };
 export type MediaOperationOptions = { signal?: AbortSignal };
-type ValidatedImage = { bytes: Buffer; mimeType: string; extension: string; sha256: string; size: number };
-type OutputDirectory = { path: string; createdAt: number; dev: number; ino: number };
+type ValidatedImage = { bytes: Buffer; mimeType: string; extension: string; sha256: string; size: number;source?:OutputSource };
+type OutputDirectory = OutputBoundary;
 
 /** Errors intentionally omit local paths, QQ metadata and signed media URLs. */
 export class MediaError extends Error {
@@ -124,10 +125,8 @@ export class MediaStore {
     try {
       const task = await this.taskDirectory(taskId);
       const path = join(task, 'generated');
-      const createdAt = Date.now();
       await mkdir(path);
-      const info = await lstat(path);
-      this.outputs.set(taskId, { path, createdAt, dev: info.dev, ino: info.ino });
+      this.outputs.set(taskId, await captureOutputBoundary(this.rootDir,path));
       return path;
     } catch (error) {
       if (error instanceof MediaError) throw error;
@@ -138,17 +137,8 @@ export class MediaStore {
   async collectOutputs(taskId: string, options: MediaOperationOptions = {}): Promise<DesktopImage[]> {
     return this.operation(options, async signal => {
       const output = await this.outputDirectory(taskId);
-      const paths: string[] = [];
-      const directory = await opendir(output.path);
-      for await (const entry of directory) {
-        checkSignal(signal);
-        if(entry.name==='files'&&entry.isDirectory()&&!entry.isSymbolicLink())continue;
-        if (!entry.isFile() || entry.isSymbolicLink()) throw failure('output-file', '本轮图片目录只能包含直接保存的图片文件，不能包含子目录或链接。');
-        paths.push(join(output.path, entry.name));
-        checkCount(paths.length);
-      }
-      paths.sort();
-      return this.stage(taskId, paths, output, signal);
+      const listing=await this.outputEntries(output.path,signal);
+      return this.stage(taskId, listing.paths, output, signal,listing.signature);
     });
   }
 
@@ -196,39 +186,54 @@ export class MediaStore {
     });
   }
 
-  private async stage(taskId: string, paths: string[], output: OutputDirectory, signal: AbortSignal): Promise<DesktopImage[]> {
+  private async outputEntries(path:string,signal:AbortSignal){
+    const paths:string[]=[],entries:string[]=[];
+    for await(const entry of await opendir(path)){
+      checkSignal(signal);
+      if(entry.name==='files'&&entry.isDirectory()&&!entry.isSymbolicLink()){entries.push('d:files');continue;}
+      if(!entry.isFile()||entry.isSymbolicLink())throw failure('output-file','本轮图片目录只能包含直接保存的图片文件，不能包含子目录或链接。');
+      paths.push(join(path,entry.name));entries.push('f:'+entry.name);checkCount(paths.length);
+    }
+    return {paths:paths.sort(),signature:JSON.stringify(entries.sort())};
+  }
+  private async stage(taskId: string, paths: string[], output: OutputDirectory, signal: AbortSignal,structure?:string): Promise<DesktopImage[]> {
     const images: ValidatedImage[] = [];
     let total = 0;
     for (const path of paths) {
       if (!localAbsolute(path) || relative(output.path, resolve(path)).includes(sep)) throw failure('output-file', '只能回传本轮专属目录中直接保存的图片。');
-      const item = await this.readImage(path, [output.path], signal, output.createdAt);
+      const item = await this.readImage(path, [output.path], signal, output);
       total += item.size;
       if (total > MEDIA_LIMITS.total) throw failure('total', '本轮输出图片总大小不能超过 25 MiB。');
       images.push(item);
     }
-    await this.outputDirectory(taskId);
-    return this.commit(taskId, 'outgoing', images, signal);
+    const verify=async()=>{
+      await this.outputDirectory(taskId);
+      for(const image of images)if(image.source)await verifyOutputSource(image.source);
+      if(structure!==undefined&&(await this.outputEntries(output.path,signal)).signature!==structure)throw failure('changed','本轮输出文件列表已变化，请保存完成后重试。');
+    };
+    await verify();
+    return this.commit(taskId, 'outgoing', images, signal,verify);
   }
 
   private async outputDirectory(taskId: string): Promise<OutputDirectory> {
     this.validateTask(taskId);
     const output = this.outputs.get(taskId);
     if (!output) throw failure('output-directory', '本轮尚未创建图片输出目录，不能读取任意文件。');
-    const info = await lstat(output.path);
-    if (!info.isDirectory() || info.isSymbolicLink() || info.dev !== output.dev || info.ino !== output.ino || await realpath(output.path) !== output.path) {
+    try{await verifyOutputBoundary(output);}catch{
       throw failure('output-directory', '本轮图片输出目录已变更，已停止读取。');
     }
     return output;
   }
 
-  private async readImage(source: unknown, roots: string[], signal: AbortSignal, since?: number): Promise<ValidatedImage> {
+  private async readImage(source: unknown, roots: string[], signal: AbortSignal, output?:OutputDirectory): Promise<ValidatedImage> {
     checkSignal(signal);
+    if(output)await verifyOutputBoundary(output);
     if (!localAbsolute(source)) throw failure('path', 'QQ 未提供可信本地图片缓存；不会下载消息中的网址。');
     const normalized = resolve(source);
     const matching = roots.filter(root => within(root, normalized));
     if (!matching.length) throw failure('path', '图片文件不在允许的本机缓存目录内。');
-    const sourceInfo = await lstat(normalized);
-    if (!sourceInfo.isFile() || sourceInfo.isSymbolicLink()) throw failure('path', '图片来源必须是普通本地文件，不能是链接。');
+    const sourceInfo = await lstat(normalized,{bigint:true});
+    if (!sourceInfo.isFile() || sourceInfo.isSymbolicLink() || output&&sourceInfo.nlink!==1n) throw failure('path', '图片来源必须是普通本地文件，不能是链接。');
     const canonical = await realpath(normalized);
     let permitted = false;
     for (const root of matching) {
@@ -237,11 +242,10 @@ export class MediaStore {
     if (!permitted) throw failure('path', '图片真实路径超出允许的缓存目录。');
     const handle = await open(canonical, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
     try {
-      const before = await handle.stat();
-      const current = await stat(canonical);
-      if (!before.isFile() || before.dev !== current.dev || before.ino !== current.ino || await realpath(normalized) !== canonical) throw failure('path', '读取图片时来源发生变化。');
-      if (before.size > MEDIA_LIMITS.perImage) throw failure('size', '单张图片不能超过 10 MiB。');
-      if (since !== undefined && before.mtimeMs < since - 2) throw failure('stale', '输出图片早于本轮任务，不能作为本轮结果回传。');
+      const before = await handle.stat({bigint:true});
+      const current = await lstat(canonical,{bigint:true});
+      if (!before.isFile() || !sameFileState(sourceInfo,before) || !sameFileState(before,current) || await realpath(normalized) !== canonical) throw failure('path', '读取图片时来源发生变化。');
+      if (before.size > BigInt(MEDIA_LIMITS.perImage)) throw failure('size', '单张图片不能超过 10 MiB。');
       const chunks: Buffer[] = [];
       let size = 0;
       for (;;) {
@@ -253,11 +257,12 @@ export class MediaStore {
         if (size > MEDIA_LIMITS.perImage) throw failure('size', '单张图片不能超过 10 MiB。');
         chunks.push(chunk.subarray(0, bytesRead));
       }
-      const after = await handle.stat();
-      if (after.size !== before.size || size !== before.size || after.mtimeMs !== before.mtimeMs || after.ctimeMs !== before.ctimeMs) throw failure('changed', '图片尚未写入完成，请等待图片保存完成后重试。');
+      const after = await handle.stat({bigint:true}),pathAfter=await lstat(normalized,{bigint:true});
+      if (!pathAfter.isFile()||pathAfter.isSymbolicLink()||!sameFileState(before,after)||!sameFileState(after,pathAfter)||BigInt(size)!==before.size) throw failure('changed', '图片尚未写入完成，请等待图片保存完成后重试。');
+      if(output)await verifyOutputBoundary(output);
       checkSignal(signal);
       const bytes = Buffer.concat(chunks, size);
-      return { bytes, ...identify(bytes), sha256: createHash('sha256').update(bytes).digest('hex'), size };
+      return { bytes, ...identify(bytes), sha256: createHash('sha256').update(bytes).digest('hex'), size,...(output?{source:{path:normalized,identity:after}}:{}) };
     } finally { await handle.close(); }
   }
 
@@ -278,7 +283,7 @@ export class MediaStore {
     return parent;
   }
 
-  private async commit(taskId: string, kind: string, images: ValidatedImage[], signal: AbortSignal): Promise<DesktopImage[]> {
+  private async commit(taskId: string, kind: string, images: ValidatedImage[], signal: AbortSignal,verify?:()=>Promise<void>): Promise<DesktopImage[]> {
     checkSignal(signal);
     if (!images.length) return [];
     const parent = await this.taskDirectory(taskId);
@@ -286,6 +291,7 @@ export class MediaStore {
     const temporary = join(parent, `.${kind}-${id}.partial`);
     const destination = join(parent, `${kind}-${id}`);
     await mkdir(temporary);
+    const temporaryBoundary=await captureOutputBoundary(this.rootDir,temporary);
     try {
       const results: DesktopImage[] = [];
       for (const [index, item] of images.entries()) {
@@ -295,12 +301,13 @@ export class MediaStore {
         results.push({ path: join(destination, name), name, mimeType: item.mimeType, sha256: item.sha256, size: item.size });
       }
       await writeFile(join(temporary, 'manifest.json'), JSON.stringify({ version: 1, images: results }), { flag: 'wx', mode: 0o600, signal });
+      await verify?.();
       checkSignal(signal);
       await rename(temporary, destination);
       return results;
     } catch (error) {
       // Only this freshly-created random batch directory is removed; completed batches are retained.
-      await rm(temporary, { recursive: true, force: true, maxRetries: 3, retryDelay: 20 }).catch(() => {});
+      try{await verifyOutputBoundary(temporaryBoundary);await rm(temporary, { recursive: true, force: true, maxRetries: 3, retryDelay: 20 });}catch{}
       throw error;
     }
   }

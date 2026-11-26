@@ -75,6 +75,7 @@ export function renameSessionArgs(command: string): {number: number; name: strin
 
 export class Store {
   private db: DatabaseSync;
+  private cleanupChanges=0;
   constructor(path: string) {
     this.db = new DatabaseSync(path);
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
@@ -168,6 +169,7 @@ export class Store {
       SELECT key,1,lower(json_extract(binding,'$.conversationKey')),binding FROM sessions
       WHERE kind='private' AND json_extract(binding,'$.conversationKey') LIKE 'id:%'
         AND NOT EXISTS (SELECT 1 FROM private_conversations WHERE session_key=sessions.key);`);
+    this.installCleanupVersion();
   }
   recover(): number {
     this.db.prepare("UPDATE tasks SET status='failed',error='服务曾中断，桌面对话接管未保存；请重新发送 /recent 核对',updated_at=? WHERE operation IN ('recent','attach') AND status='running'").run(Date.now());
@@ -748,6 +750,20 @@ export class Store {
     const tasks = this.db.prepare('SELECT * FROM tasks WHERE created_at>=? AND created_at<? ORDER BY created_at DESC,rowid DESC LIMIT ? OFFSET ?')
       .all(startInclusive, endExclusive, pageSize, offset).map(row => this.parse(row)!);
     return { total, tasks };
+  }
+  /** Connection-local triggers observe every task/outbox write, including rollback (safe invalidation). */
+  private installCleanupVersion(){
+    this.db.function('agy_cleanup_changed',()=>{this.cleanupChanges++;return 0;});
+    for(const table of ['tasks','deliveries'])for(const action of ['INSERT','UPDATE','DELETE'])
+      this.db.exec(`CREATE TEMP TRIGGER agy_cleanup_${table}_${action} AFTER ${action} ON main.${table} BEGIN SELECT agy_cleanup_changed(); END;`);
+  }
+  mediaCleanupVersion():string{
+    const external=this.db.prepare('PRAGMA data_version').get()!.data_version;
+    return this.cleanupChanges+':'+String(external);
+  }
+  mediaCleanupEligible(id:string,cutoff:number|null):boolean{
+    return !!this.db.prepare(`SELECT 1 FROM tasks WHERE id=? AND status IN ('completed','failed','cancelled') AND media_cleaned_at IS NULL
+      AND (? IS NULL OR updated_at<=?) AND NOT EXISTS(SELECT 1 FROM deliveries WHERE task_id=tasks.id AND status IN ('sending','uncertain'))`).get(id,cutoff,cutoff);
   }
   /** Dashboard controls must consider unfinished work outside the selected history day. */
   hasUnfinishedTasks(): boolean {

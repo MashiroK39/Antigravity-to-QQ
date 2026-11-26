@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, symlink, utimes } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, symlink, utimes,rename,link } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, basename, dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -96,6 +96,35 @@ test('output folders, oversized batches and reserved manifest names produce an e
                 await writeFile(join(out, i + '.txt'), 'x');
         await assert.rejects(f.files.collectOutputs(id));
     }
+});
+
+test('generated documents preserve old mtimes and support atomic saves without adopting historical directories',async t=>{
+  const f=await fixture(t),id=randomUUID(),path=await f.files.createOutputDirectory(id),temp=join(path,'save.tmp');
+  const cancelled=new AbortController();cancelled.abort();await assert.rejects(f.files.collectOutputs(id,{signal:cancelled.signal}));
+  await writeFile(temp,'report data');await utimes(temp,new Date(1000),new Date(1000));await rename(temp,join(path,'report.csv'));
+  const [file]=await f.files.collectOutputs(id);assert.equal(await readFile(file.path,'utf8'),'report data');await f.files.readStored(file);
+  await assert.rejects(f.files.createOutputDirectory(id));await assert.rejects(new FileStore(f.root,[f.cache]).collectOutputs(id),/没有创建/);
+});
+
+test('generated documents reject hardlinks, ancestor replacement, and source changes after reading',async t=>{
+  const f=await fixture(t);
+  for(const change of ['hardlink','ancestor','content','entry']){
+    const id=randomUUID(),path=await f.files.createOutputDirectory(id),file=join(path,'one.txt');await writeFile(file,'original');
+    if(change==='hardlink'){await link(file,join(path,'linked.txt'));}
+    else if(change==='ancestor'){const parent=dirname(path);await rename(parent,parent+'-old');await mkdir(parent);await rename(join(parent+'-old','files'),path);}
+    else{
+      const files=f.files as any,read=files.read.bind(files);let injected=false;
+      files.read=async(...args:any[])=>{const value=await read(...args);if(!injected){injected=true;await writeFile(change==='content'?file:join(path,'late.txt'),'changed');}return value;};
+    }
+    await assert.rejects(f.files.collectOutputs(id));
+    const batches=await readdir(join(f.root,'data/media',id));assert.equal(batches.includes('outgoing-files'),false);
+  }
+});
+
+test('documents changed during archive staging fail without publishing or retaining a partial batch',async t=>{
+  const f=await fixture(t),id=randomUUID(),path=await f.files.createOutputDirectory(id);await writeFile(join(path,'one.txt'),'original');
+  const files=f.files as any,commit=files.commit.bind(files);files.commit=async(...args:any[])=>{await writeFile(join(path,'one.txt'),'changed');return commit(...args);};
+  await assert.rejects(f.files.collectOutputs(id));assert.deepEqual(await readdir(join(f.root,'data/media',id,'outgoing-files')),[]);
 });
 test('private debounce keeps ordinary files in order and a replay cannot append the same file twice', () => {
     const db = new Store(':memory:');

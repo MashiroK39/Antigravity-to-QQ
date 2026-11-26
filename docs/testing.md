@@ -100,7 +100,7 @@ if ($LASTEXITCODE -ne 0) { throw '生产构建失败。' }
 2. `test` 摘要中 `fail 0`、`cancelled 0`；逐项记录任何跳过。
 3. `build` 返回 0，编译产物生成到 `dist/`。
 
-截至 2026-11-26 的本机完整回归基线为 926 项通过、无跳过。后续新增测试或更换环境后，以本次运行的摘要为准。
+截至 2026-11-26 的本机完整回归基线为 936 项通过、无跳过。后续新增测试或更换环境后，以本次运行的摘要为准。
 
 `npm test` 不运行 `scripts/*-smoke.mjs`，不会因为运行完整自动化测试就调用真实模型。测试中的本地 WebSocket、HTTP、SQLite、QQ 发送端及大部分桌面页面为隔离测试环境。
 
@@ -148,6 +148,7 @@ node --import tsx --test --test-name-pattern='four total slots' .\tests\parallel
 | 模型与思考等级 | `node --import tsx --test tests/conversation-generation.test.ts tests/automatic-desktop-ui.test.ts tests/desktop.test.ts` |
 | QQ 协议、卡片、引用、消息合并 | `node --import tsx --test tests/onebot.test.ts tests/share-cards.test.ts tests/coordinator.test.ts tests/images-coordinator.test.ts` |
 | 图片和文件 | `node --import tsx --test tests/media.test.ts tests/files.test.ts tests/desktop-images.test.ts tests/images-coordinator.test.ts` |
+| 输出归属、保留时间戳复制及原子保存 | `node --import tsx --test tests/media.test.ts tests/files.test.ts` |
 | 公式、代码、表格、Markdown 和 Mermaid | `node --import tsx --test tests/reply-math.test.ts tests/mermaid.test.ts tests/mermaid-browser.test.ts tests/desktop.test.ts` |
 | 问答、权限审批、子代理权限 | `node --import tsx --test tests/desktop-questions.test.ts tests/questions-coordinator.test.ts tests/approvals.test.ts tests/approvals-coordinator.test.ts tests/child-permissions.test.ts` |
 | 群策略及工具保护 | `node --import tsx --test tests/group-routing.test.ts tests/group-guard.test.ts tests/parallel-coordinator.test.ts` |
@@ -157,6 +158,14 @@ node --import tsx --test --test-name-pattern='four total slots' .\tests\parallel
 | 数据库在线备份 | `node --import tsx --test tests/database-backup.test.ts tests/database-backup-server.test.ts tests/database-backup-ui.test.ts` |
 | Web 模块与中英文界面 | `node --import tsx --test tests/dashboard-assets.test.ts tests/navigation-ui.test.ts tests/language-ui.test.ts tests/dashboard-access.test.ts` |
 | QQ 退出、二维码和启动 | `node --import tsx --test tests/qq-login.test.ts tests/qq-refresh.test.ts tests/qq-logout-server.test.ts tests/qq-start.test.ts tests/detached-launch.test.ts` |
+
+缓存清理压力样例可单独执行，使用临时目录中的 1,000 张图片及隔离数据库的 2,000 条历史任务，不清理实际 QQ 缓存：
+
+```powershell
+node --import tsx --test --test-name-pattern="1000-image" tests/media-maintenance.test.ts
+```
+
+输出包含业务 SELECT 准备次数、轻量 `PRAGMA data_version` 检查次数、桥接扫描／树检查次数、QQ 文件检查次数、总耗时及最大事件循环延迟。不要将 SELECT 数量解释为全部数据库操作数，也不要将本机耗时作为其他磁盘环境的固定指标。测试保留文件删除前的检查，不以跳过安全校验换取更少扫描。
 
 ### 3.5 原生浏览器测试
 
@@ -517,6 +526,8 @@ node --import tsx .\scripts\multichat-smoke.mjs
 当前输入图片限每轮 4 张、单张 10 MiB、合计 25 MiB；普通文件限白名单私聊，每轮 4 个、单个 20 MiB、合计 50 MiB。引用图与本次图合并计算。格式、大小、执行程序拦截和不可信缓存路径等边界优先使用自动化测试验证，不必通过真实 QQ 大量上传超限文件。
 
 文件和图片输出须检查真实附件及发送回执。仅看到模型文字说“已保存”不能判定生成或回传通过。
+
+输出兼容性可在专用私聊测试任务中验证：要求将一个保留旧修改时间的测试图片／文档复制到提示词给出的本轮输出目录，或先写临时文件再改名为最终文件，确认真实附件能回传。仅接受本轮新建目录中的明确交付；不要用历史任务目录或任意本机路径替代。链接、祖先目录替换、读取后内容变化及归档期间变化的失败边界由上述隔离自动化用例验证。
 
 ### 7.4 群聊策略及能力限制
 
