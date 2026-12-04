@@ -4,6 +4,14 @@
 
 桥接通过 CDP 操作 Antigravity 的实际聊天面板，沿用桌面账号、模型、项目和上下文。
 
+> [!CAUTION]
+>
+> 项目基于CDP控制桌面会话，不是传统意义上的反代，虽然目前没见过有因为用CDP导致封号的，本人用了一段时间也没出现什么问题，但是仍可能有一定风险，请注意。
+
+> [!NOTE]
+>
+> 如果只是想像dsh那样在群里养鱼，此项目目前并不合适，因为目前群聊只做了回复功能，没做记忆之类的，可以看一下 [qq-bot-hakimi](https://github.com/hlulu123/qq-bot-hakimi) 这个项目。
+
 ## 工作流程
 
 ```mermaid
@@ -214,3 +222,7 @@ agy_to_qq/
 桌面 CDP 方案参考 [LazyGravity](https://github.com/tokyoweb3/LazyGravity)，相关 MIT 归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 迁移与备份见 [数据、缓存与备份](docs/data-and-backup.md)。
+
+## 其他
+
+有任何问题或者优化建议可以提issue，项目目前还比较简陋，后续会逐渐优化(大概)😋
