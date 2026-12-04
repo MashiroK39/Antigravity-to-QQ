@@ -166,6 +166,26 @@ test('a quoted QQ message supplies labelled original content and ordered attachm
   assert.match(call.prompt,/前 1 张是引用图[\s\S]*其后 1 张[\s\S]*原发言人 QQ：99999\n> \/new_session\n> 之前的图〔引用图 1〕\n\n\[本轮消息\]\n帮我改一下这段$/);
 });
 
+test('project messages retain native image attachments and quoted content without bridge delivery instructions', async t => {
+  const f=fixture();t.after(()=>f.close());
+  const first=incoming('project-image',{text:'看看这张图'});
+  f.store.bindSession(first,{...f.config.desktop!,conversationKey:'id:project-images',project:{id:'image-project',name:'图片项目'}});
+  await f.coordinator.receive(first);await f.idle();
+  assert.equal(f.desktop.calls[0].prompt,first.text);
+  assert.deepEqual(f.desktop.calls[0].options.images?.map(image=>image.name),['first.png']);
+  const quote=incoming('project-quote',{replyToId:'-42',text:'帮我改一下这段',images:[{file:'current.png'}]});
+  await f.coordinator.receive(quote);await f.coordinator.receive(quote);await f.idle();
+  const call=f.desktop.calls[1];
+  assert.equal(f.desktop.calls.length,2);
+  assert.deepEqual(f.qq.quoted,['-42']);
+  assert.deepEqual(call.options.images?.map(image=>image.name),['quoted.png','current.png']);
+  assert.match(call.prompt,/前 1 张是引用图[\s\S]*其后 1 张[\s\S]*原发言人 QQ：99999\n> \/new_session\n> 之前的图〔引用图 1〕\n\n帮我改一下这段$/);
+  assert.doesNotMatch(call.prompt,/\[当前聊天\]|\[本轮消息\]|\[图片回传约定\]|\[文件回传约定\]/);
+  await f.coordinator.receive(incoming('project-image-only',{text:''}));await f.idle();
+  assert.equal(f.desktop.calls[2].prompt,'请查看并回复这些图片。','Image-only project turns retain the existing nonempty input text');
+  assert.deepEqual(f.desktop.calls[2].options.images?.map(image=>image.name),['first.png']);
+});
+
 test('QQ quote reads respect group admission, commands, missing history and the combined image cap', async t => {
   const f=fixture(); t.after(() => f.close());
   const input=incoming('lurk',{kind:'group',groupId:'55555',replyToId:'-42',images:undefined,text:'这张图里是什么？'});

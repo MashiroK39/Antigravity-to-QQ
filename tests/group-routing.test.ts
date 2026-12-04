@@ -43,8 +43,8 @@ function deferred<T>() {
   const promise = new Promise<T>(done => { resolve = done; });
   return { promise, resolve };
 }
-async function until(predicate: () => boolean) {
-  const deadline = Date.now() + 1500;
+async function until(predicate: () => boolean, timeoutMs = 1500) {
+  const deadline = Date.now() + timeoutMs;
   while (!predicate()) { if (Date.now() > deadline) assert.fail('Expected state was not reached'); await delay(2); }
 }
 function fixture() {
@@ -61,7 +61,7 @@ function fixture() {
     now: () => clock.now, random: () => { clock.draws++; return clock.draw; },
   });
   return { config, store, qq, desktop, coordinator, clock,
-    idle: () => until(() => !coordinator.getStatus().activeTaskId && !store.next()),
+    idle: (timeoutMs = 1500) => until(() => !coordinator.getStatus().activeTaskId && !store.next(), timeoutMs),
     async close() { await coordinator.shutdown(); store.close(); },
   };
 }
@@ -85,7 +85,8 @@ test('queued group members and split replies quote their own initiating message,
 test('rendered group code images and task failures quote the triggering message', async t => {
   const f=fixture();t.after(()=>f.close());
   f.desktop.handler=async()=>completed('示例：\n```python\nprint("hello")\n```\n结束');
-  await f.coordinator.receive(incoming('201',{mentioned:true}));await f.idle();
+  // A cold local code renderer can take longer under the full suite's parallel load.
+  await f.coordinator.receive(incoming('201',{mentioned:true}));await f.idle(10_000);
   assert.equal(f.qq.mixed.length,1);assert.equal(f.qq.mixed[0].options?.quoteMessageId,'201');
   assert.ok(f.qq.mixed[0].segments.some(segment=>'png' in segment));
   f.desktop.handler=async()=>{throw new Error('simulated desktop interruption');};

@@ -162,7 +162,7 @@ export class QuestionRelay {
   handle(message:IncomingMessage):false | Promise<boolean>{
     const command=message.text.trim();
     if(/^\/(appr|deny|approval|ok|okc|okg|no)(?:\s|$)/i.test(command))return this.handleApproval(message);
-    if(!/^\/(answer|question)(?:\s|$)/i.test(command))return false;
+    if(!/^\/(answer|ans|question|ques)(?:\s|$)/i.test(command))return false;
     return this.handleQuestion(message,command);
   }
   private async handleQuestion(message:IncomingMessage,command:string):Promise<boolean>{
@@ -174,7 +174,7 @@ export class QuestionRelay {
     if(!runs.length){await notice('当前 QQ 会话没有待答提问。答案不会作为普通消息发送给 Antigravity。');return true;}
     const own=runs.filter(run=>run.task.route.userId===message.userId);
     if(!own.length){await notice('此提问仅允许发起该任务的人作答。');return true;}
-    const show=/^\/question(?:\s+Q([1-9][0-9]*))?$/i.exec(command);
+    const show=/^\/(?:question|ques)(?:\s+Q([1-9][0-9]*))?$/i.exec(command);
     const args=parseAnswer(command);
     if(!show&&!args){await notice(ANSWER_USAGE);return true;}
     if(!show&&!this.hooks.available()){await notice('桥接已暂停，请先在管理页启用后再提交答案。');return true;}
@@ -233,7 +233,7 @@ export class QuestionRelay {
     if(!this.config.allowedUserIds.includes(message.userId)){await notice('权限审批仅限管理页“私聊与控制者 QQ 白名单”中的用户。');return true;}
     const args=approvalCommand(message.text);
     if(message.images?.length||message.files?.length||!args){await notice(APPROVAL_USAGE);return true;}
-    if(args.kind==='decide'&&!this.hooks.available()){await notice('桥接已暂停，请先在管理页启用后再提交审批。');return true;}
+    if(args.kind==='decide'&&!this.hooks.available()){await notice('连接已暂停，请先在管理页启用后再提交审批。');return true;}
     const ownApprovals=()=>this.store.questionRuns().filter(run=>run.task.session_key===sessionKey(message))
       .flatMap(run=>this.store.approvalAudit(run.task.id).filter(a=>a.status!=='closed').map(approval=>({run,approval})));
     const quick=args.kind==='decide'&&args.id===undefined;

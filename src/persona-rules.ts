@@ -10,13 +10,13 @@ export type PersonaRule = PersonaRuleMetadata & {path:string;uri:string;body:str
 
 /** Immutable, manually attached rules: never change an always-on user rule. */
 export async function ensurePersonaRule(persona:PersonaSelection,directory=join(homedir(),'.gemini','config','rules')):Promise<PersonaRule> {
-  const content=persona.content.trim()||'未设置自定义人设，按正常助手方式回复。';
+  const content=persona.content.trim()||'按正常助手方式回复。';
   const name=persona.content.trim()?persona.name.trim():'普通助手';
   if(!name||name.length>60||/[\p{Cc}]/u.test(name)||content.length>20_000)throw new Error('人设规则内容无效，未发送。');
   const body=`# 当前人设：${name}\n\n${content}\n`;
   const version=createHash('sha256').update(body).digest('hex').slice(0,16);
   const label=Array.from(name.replace(/[^\p{L}\p{N}_-]/gu,'_')).slice(0,20).join('');
-  const fileName=`qq-bridge-${label}-${version}.md`,path=join(directory,fileName);
+  const fileName=`${label}-${version}.md`,path=join(directory,fileName);
   const expected=`---\ntrigger: manual\ndescription: QQ bridge persona ${version}\n---\n\n${body}`;
   await mkdir(directory,{recursive:true});
   const dir=await lstat(directory);

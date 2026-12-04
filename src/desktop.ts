@@ -811,7 +811,7 @@ export class DesktopBridge {
         const safeLabel = label.replace(/[\r\n]+/g, ' ').trim().slice(0, 120) || 'QQ 会话';
         const creating = !saved || recovered;
         const executionOptions = recovered ? { ...options, onBinding: (next: DesktopBinding) => options.onBinding?.(next, { reason: 'missing' as const, previousConversationKey: saved!.conversationKey }) } : options;
-        return this.execute(binding, creating && !options.nativeCommand ? `【QQ 会话：${safeLabel}】\n${prompt}` : prompt, executionOptions,
+        return this.execute(binding, creating && !options.nativeCommand && !binding.project ? `【QQ 会话：${safeLabel}】\n${prompt}` : prompt, executionOptions,
           creating ? { knownIds } : undefined, false);
       });
     } catch (error) {

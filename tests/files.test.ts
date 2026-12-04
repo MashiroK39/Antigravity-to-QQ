@@ -144,18 +144,22 @@ test('private debounce keeps ordinary files in order and a replay cannot append 
         db.close();
     }
 });
-test('real loopback OneBot input, desktop file read and result upload run once with durable delivery records', async (t) => {
+for (const project of [undefined,{id:'project-files',name:'文件项目'}]) test(`real loopback OneBot input, desktop file read and result upload run once with durable delivery records (${project?'project':'ordinary'})`, async (t) => {
     const f = await fixture(t), db = new Store(':memory:'), qq = new OneBotServer({ host: '127.0.0.1', port: 0, token: 'file-test-token' });
     await writeFile(join(f.cache, 'crash.bin'), 'ERROR: example');
-    const base: DesktopBinding = { endpoint: 'http://127.0.0.1:9222', targetId: 'fixture', targetTitle: 'test', conversationKey: 'id:fixture', conversationTitle: 'test' };
+    const base: DesktopBinding = { endpoint: 'http://127.0.0.1:9222', targetId: 'fixture', targetTitle: 'test', conversationKey: 'id:fixture', conversationTitle: 'test',...(project?{project}:{}) };
+    if(project)db.bindSession(route,base);
     const config: Config = { port: 18300, onebotPort: 18301, adminToken: 'fixture', onebotToken: 'fixture', allowedUserIds: ['23456'], allowedGroupIds: ['34567'], enabled: true, endpoints: [], desktop: base, timeoutMs: 10000, replyOnReceipt: false, typingIndicator: false };
     let calls = 0;
     const desktop = { async runConversation(_base: DesktopBinding, _saved: DesktopBinding | undefined, _label: string, prompt: string, options: RunOptions): Promise<DesktopResult> {
             calls++;
             assert.match(prompt, /crash\.log/);
             assert.match(prompt, /\[本轮 QQ 文件\]/);
+            if(project)assert.doesNotMatch(prompt,/\[当前聊天\]|\[本轮消息\]|\[图片回传约定\]|\[文件回传约定\]/);
+            else assert.match(prompt,/\[图片回传约定\][\s\S]*\[文件回传约定\]/);
             assert.equal(options.images, undefined, 'documents use file tools rather than image uploads');
             const task = db.list()[0];
+            assert.ok(prompt.includes(JSON.stringify(task.files![0].path)),'The model receives the verified input file path');
             assert.equal(await readFile(task.files![0].path, 'utf8'), 'ERROR: example');
             const report=join(f.root, 'data/media', task.id, 'generated/files', 'report.txt');
             await writeFile(report, 'fixed');

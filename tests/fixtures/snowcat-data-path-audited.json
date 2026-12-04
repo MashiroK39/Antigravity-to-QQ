@@ -1,0 +1,6 @@
+{
+  "bundleSha256": "413fe4b95b4bc6e4c580f1103039d1a336793f920d646f65b3682b00d3af0c02",
+  "getter": "  get dataPath() {\n    let e = this.context.wrapper.NodeQQNTWrapperUtil.getNTUserDataInfoConfig();\n    return e || (e = xe.resolve(gt.homedir(), \"./.config/QQ\"), qe.mkdirSync(e, { recursive: !0 })), e;\n  }",
+  "shell": "function wIe(t) {\n  if (Ln.platform() === \"darwin\") {\n    const r = Ln.homedir(), i = ve.resolve(r, \"./Library/Application Support/QQ\");\n    return [i, ve.join(i, \"global\")];\n  }\n  let e = t.NodeQQNTWrapperUtil.getNTUserDataInfoConfig();\n  e || (e = ve.resolve(Ln.homedir(), \"./.config/QQ\"), fe.mkdirSync(e, { recursive: !0 }));\n  const n = ve.resolve(e, \"./nt_qq/global\");\n  return [e, n];\n}",
+  "shellName": "wIe"
+}

@@ -361,11 +361,13 @@ test('project creation verifies the exact project, captures its UUID and metadat
     assert.equal(result.status,'completed',result.error);
     assert.deepEqual(created?.project,project);
     assert.equal(created?.conversationKey,'id:'+createdId);
+    assert.equal(app.sent[0].prompt,'Initialize','Project creation must not add a QQ identity banner');
     await app.bridge.openConversation(app.binding(originalId),app.binding(originalId));
     const reopened = await app.bridge.openConversation(app.binding(originalId),created!);
     assert.deepEqual(reopened.project,project);
     const ordinary = await app.bridge.runConversation(app.binding(originalId),undefined,'Ordinary','Fresh',{onBinding:binding=>{assert.equal(binding.project,undefined);}});
     assert.equal(ordinary.status,'completed',ordinary.error);
+    assert.equal(app.sent[1].prompt,'【QQ 会话：Ordinary】\nFresh');
   } finally { await app.close(); }
 });
 

@@ -1,7 +1,7 @@
 import type { DesktopProject } from './types.js';
 
 export function projectNumber(command: string): number | undefined {
-  const match = /^\/project\s+([1-9][0-9]*)$/.exec(command.trim());
+  const match = /^\/(?:project|proj)\s+([1-9][0-9]*)$/.exec(command.trim());
   const number = match ? Number(match[1]) : NaN;
   return Number.isSafeInteger(number) ? number : undefined;
 }

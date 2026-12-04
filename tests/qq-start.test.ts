@@ -8,9 +8,8 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { installRuntimeConfigHelper } from './runtime-config-fixture.js';
 
-const source = resolve('runtime/snowcat/start.ps1');
-const unavailable = process.platform !== 'win32' ? 'Windows PowerShell is required' :
-  !existsSync(source) ? 'SnowCat runtime is not installed in this source checkout' : false;
+const source = resolve('scripts/snowcat/start.ps1');
+const unavailable = process.platform !== 'win32' ? 'Windows PowerShell is required' : false;
 
 async function runStartScenario(scenario: string) {
   const prefix = 'agy-qq-start-test-';
@@ -24,6 +23,7 @@ async function runStartScenario(scenario: string) {
       await writeFile(join(directory,'data/config.json'),JSON.stringify({onebotPort:18401,qqAdapter:{webuiPort:18404,dataDir:'自定义缓存/QQ数据'}}));
     }
     await mkdir(join(runtime, 'qq'), { recursive: true });
+    await writeFile(join(runtime,'qq/QQ.exe'),'fixture only; Start-Process is mocked');
     await mkdir(join(runtime, 'data'), { recursive: true });
     await mkdir(join(runtime, 'logs'), { recursive: true });
     // The actual startup script runs only inside this disposable directory.

@@ -1,8 +1,8 @@
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
 
-export const GROUP_CHAT_ONLY='群聊仅支持普通聊天、理解 QQ 附图和查询公网资料；文件、命令、浏览器操作、下载、MCP、子代理和定时任务均已禁用。';
-export const GROUP_APPROVAL_DISABLED='群聊不支持权限审批，/appr、/approval、/deny、/ok、/okc、/okg 和 /no 仅可在私聊使用。';
+export const GROUP_CHAT_ONLY='群聊仅支持普通聊天、理解图片和查询资料；其他任务均已禁用。';
+export const GROUP_APPROVAL_DISABLED='群聊不支持权限审批，相关命令仅可在私聊使用。';
 export const GROUP_MARKER=/\[QQ_GROUP_CHAT_ONLY:([a-f0-9]{64})\]/;
 export const GROUP_TOOL_DENIED='此 QQ 群聊仅允许聊天、理解已附图片和搜索、读取公网网页。禁止本机文件和目录访问、终端操作、生成文件、浏览器操作、下载、MCP、子代理及定时任务。请直接回答或改用公网查询。';
 export type HookResult={decision?:'allow'|'auto_approve'|'deny';reason?:string;permissionOverrides?:string[];terminationBehavior?:'terminate';injectSteps?:unknown[]};

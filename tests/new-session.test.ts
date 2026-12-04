@@ -383,6 +383,7 @@ test('/project numbers persist across catalog reorder and restart, then create a
     await f.coordinator.pump();await f.idle();
     assert.equal(f.desktop.calls.length,1);
     assert.deepEqual(f.desktop.calls[0].options.project,first);
+    assert.doesNotMatch(f.desktop.calls[0].prompt,/\[当前聊天\]|\[本轮消息\]|回传约定/);
     assert.equal(f.desktop.calls[0].saved,undefined);
     assert.equal(f.store.get(queued.id)?.status,'completed');
     assert.equal(f.store.getSession(sessionKey(route))?.binding?.project?.id,first.id);
@@ -399,6 +400,45 @@ test('/project numbers persist across catalog reorder and restart, then create a
     assert.deepEqual(f.store.listProjectChoices(route).map(item=>[item.number,item.project.id]),[[1,first.id],[2,second.id]]);
     assert.deepEqual(f.store.listProjectChoices(other),[]);
   } finally { await f.close(); }
+});
+
+test('project messages keep only their body and persona after switches, while new ordinary sessions retain bridge context',async()=>{
+  const f=await fixture();
+  try {
+    const original=newBinding(), project={id:'private-project',name:'写作项目'};
+    const binding={...newBinding(),project};
+    f.store.bindSession(route,original);f.store.replaceSessionBinding(route,binding,original);
+    const persona=f.store.createPersona('项目助手','请帮助用户维护项目。');
+    f.store.setConversationPersona(sessionKey(route),2,persona.id);
+    const body='你好\n\n请保留我的 **原文**。';
+    await f.coordinator.receive(message('project-body',{text:body,senderName:'QQ 昵称'}));await f.idle();
+    assert.equal(f.desktop.calls[0].prompt,body);
+    assert.deepEqual(f.desktop.calls[0].options.persona,{name:persona.name,content:persona.content});
+    assert.equal(f.store.list()[0].submitted_prompt,body);
+    await f.coordinator.receive(message('switch-out',{text:'/switch 1'}));await f.idle();
+    await f.coordinator.receive(message('ordinary-body',{text:'普通会话'}));await f.idle();
+    assert.match(f.desktop.calls[1].prompt,/\[当前聊天\][\s\S]*\[图片回传约定\][\s\S]*\[本轮消息\]\n普通会话$/);
+    await f.coordinator.receive(message('switch-back',{text:'/switch 2'}));await f.idle();
+    await f.coordinator.receive(message('project-again',{text:'继续项目'}));await f.idle();
+    assert.equal(f.desktop.calls[2].prompt,'继续项目');
+    assert.deepEqual(f.desktop.calls[2].options.persona,{name:persona.name,content:persona.content});
+    await f.coordinator.receive(message('new-ordinary'));await f.idle();
+    assert.match(f.desktop.calls[3].prompt,/\[当前聊天\][\s\S]*\[本轮消息\]\n这是新对话的初始化消息/);
+    await f.coordinator.receive(message('new-ordinary-body',{text:'新普通对话'}));await f.idle();
+    assert.match(f.desktop.calls[4].prompt,/\[图片回传约定\][\s\S]*\[本轮消息\]\n新普通对话$/);
+  } finally {await f.close();}
+});
+
+test('a project selected for local testing does not make an unbound QQ private chat a project conversation',async()=>{
+  const f=await fixture();
+  try {
+    f.config.desktop={...f.config.desktop!,project:{id:'debug-project',name:'调试项目'}};
+    await f.coordinator.receive(message('unbound-ordinary',{text:'新私聊'}));await f.idle();
+    assert.match(f.desktop.calls[0].prompt,/\[当前聊天\][\s\S]*\[本轮消息\]\n新私聊$/);
+    const local=f.coordinator.local('项目内本地测试');await f.idle();
+    assert.equal(f.desktop.calls[1].prompt,local.prompt);
+    assert.equal(f.store.get(local.id)?.submitted_prompt,local.prompt);
+  } finally {await f.close();}
 });
 
 test('project commands reject groups, missing choices and unavailable projects while preserving the active binding',async()=>{
@@ -552,7 +592,7 @@ test('new-session commands require authorized standalone private text; groups, p
     const group = message('group-mentioned', { kind: 'group', groupId: '55555', mentioned: true });
     await f.coordinator.receive(group); await f.coordinator.receive(group);
     assert.equal(f.qq.calls.length, 1); assert.match(f.qq.calls[0].text, /仅支持私聊/);
-    f.config.enabled = false; await f.coordinator.receive(message('paused')); assert.match(f.qq.calls.at(-1)!.text, /尚未启用/);
+    f.config.enabled = false; await f.coordinator.receive(message('paused')); assert.match(f.qq.calls.at(-1)!.text, /连接未启用/);
     f.config.enabled = true; f.coordinator.setQqLoginMaintenance(true); const notices = f.qq.calls.length;
     await f.coordinator.receive(message('maintenance')); assert.equal(f.qq.calls.length, notices); f.coordinator.setQqLoginMaintenance(false);
     assert.equal(f.store.list().length, 0); assert.equal(f.desktop.calls.length, 0);
@@ -789,5 +829,65 @@ test('Store reset admission and binding CAS reject invalid, old or cross-source 
     assert.throws(() => f.store.replaceSessionBinding(route, newBinding(), old), /发生变化/);
     assert.deepEqual(f.store.getSession(sessionKey(other))!.binding, used);
     assert.throws(() => f.store.bindSession(route, old), /拒绝覆盖/, 'Ordinary binding must retain its original no-replacement guard');
+  } finally { await f.close(); }
+});
+
+test('/new, /rn and /proj retain queue order, command dedupe and durable private history', async () => {
+  const f = await fixture(), earlier = deferred<DesktopResult>();
+  try {
+    const original = newBinding(), project = {id:'alias-project',name:'Alias project'};
+    f.store.bindSession(route,original);f.desktop.projects=[project];
+    const list=message('alias-projects',{text:'/proj'});
+    await f.coordinator.receive(list);await f.coordinator.receive(list);
+    assert.match(f.qq.calls.at(-1)!.text,/1\. Alias project/);
+    assert.equal(f.store.list().length,0);
+    f.desktop.handler=async call=>{await call.bind();return call.prompt.endsWith('[本轮消息]\n先处理原对话')?earlier.promise:success;};
+    await f.coordinator.receive(message('alias-before',{text:'先处理原对话'}));
+    await until(()=>f.desktop.calls.length===1);
+    for(const [id,text] of [['alias-new','/new 快速会话'],['alias-rename','/rn 2 改名后的会话'],['alias-project','/proj 1']]){
+      const command=message(id,{text});await f.coordinator.receive(command);await f.coordinator.receive(command);
+    }
+    assert.equal(f.desktop.calls.length,1);assert.equal(f.desktop.renamed.length,0);
+    assert.equal(f.store.getSession(sessionKey(route))?.binding?.conversationKey,original.conversationKey);
+    earlier.resolve(success);await f.idle();
+    const history=f.store.listPrivateConversations(route);
+    assert.equal(history.length,3);assert.equal(history[1].binding.conversationTitle,'改名后的会话');
+    assert.equal(history[2].binding.project?.id,project.id);
+    assert.equal(f.store.getSession(sessionKey(route))?.binding?.conversationKey,history[2].binding.conversationKey);
+    assert.deepEqual(f.desktop.renamed.map(([,name])=>name),['快速会话','改名后的会话']);
+    for(const operation of ['new_session','rename_session','project_session']){
+      const tasks=f.store.list().filter(task=>task.operation===operation);
+      assert.equal(tasks.length,1);assert.equal(tasks[0].status,'completed');
+    }
+    assert.equal(f.desktop.calls.length,3);
+    assert.equal(await f.restart(),0);
+    await f.coordinator.receive(message('alias-after-restart',{text:'/rn 2 重启后改名'}));await f.idle();
+    assert.equal(f.store.listPrivateConversations(route)[1].binding.conversationTitle,'重启后改名');
+    assert.equal(f.desktop.calls.length,0);
+    await f.coordinator.receive(message('alias-help',{text:'/help'}));
+    for(const alias of ['/new','/proj','/rn','/ques','/ans'])assert.ok(f.qq.calls.at(-1)!.text.includes(alias));
+  } finally { earlier.resolve(success);await f.close(); }
+});
+
+test('session aliases preserve standalone private syntax, source authorization and pause checks', async () => {
+  const f=await fixture();
+  try {
+    f.store.saveProjectChoices(route,[{id:'alias-project',name:'Alias project'}]);
+    for(const [i,text] of ['/new '+ 'x'.repeat(71),'/new first\nsecond','/newer','/rn','/rn 0 title','/rn 1','/rn 1 first\nsecond','/proj 0','/proj invalid','/proj1'].entries())
+      await f.coordinator.receive(message('invalid-alias-'+i,{text}));
+    for(const [i,text] of ['/new title','/proj 1','/rn 1 title'].entries()){
+      await f.coordinator.receive(message('image-alias-'+i,{text,images:[{file:'ignored'}]}));
+      await f.coordinator.receive(message('group-alias-'+i,{text,kind:'group',groupId:'55555',mentioned:true}));
+      assert.match(f.qq.calls.at(-1)!.text,/仅支持私聊/);
+      const notices=f.qq.calls.length;
+      await f.coordinator.receive(message('foreign-alias-'+i,{text,userId:'88888'}));
+      assert.equal(f.qq.calls.length,notices);
+    }
+    f.config.enabled=false;
+    for(const [i,text] of ['/new','/proj 1','/rn 1 title'].entries()){
+      await f.coordinator.receive(message('paused-alias-'+i,{text}));assert.match(f.qq.calls.at(-1)!.text,/连接未启用/);
+    }
+    assert.equal(f.store.list().length,0);assert.equal(f.desktop.calls.length,0);
+    assert.equal(f.desktop.opened.length,0);assert.equal(f.desktop.renamed.length,0);
   } finally { await f.close(); }
 });

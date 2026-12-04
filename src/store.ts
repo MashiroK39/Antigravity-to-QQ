@@ -59,13 +59,13 @@ function conversationName(value: string): string | undefined {
 }
 export function newSessionArgs(command: string): {name?: string} | undefined {
   const text = command.trim();
-  if (text === '/new_session') return {};
-  const match = /^\/new_session[ \t]+([^\r\n]+)$/.exec(text);
+  if (text === '/new_session' || text === '/new') return {};
+  const match = /^\/(?:new_session|new)[ \t]+([^\r\n]+)$/.exec(text);
   const name = match && conversationName(match[1]);
   return name ? {name} : undefined;
 }
 export function renameSessionArgs(command: string): {number: number; name: string} | undefined {
-  const match = /^\/rename[ \t]+([1-9][0-9]*)[ \t]+([^\r\n]+)$/.exec(command.trim());
+  const match = /^\/(?:rename|rn)[ \t]+([1-9][0-9]*)[ \t]+([^\r\n]+)$/.exec(command.trim());
   if (!match) return undefined;
   const number = Number(match[1]);
   const name = conversationName(match[2]);

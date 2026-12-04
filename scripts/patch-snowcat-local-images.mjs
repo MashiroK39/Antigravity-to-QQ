@@ -6,6 +6,16 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const originalBundleSha256 = '20b7ec9630e9e1970b3efb3cdeba2e9702c69bc72261a593c4674c5fce64e4a7';
+// Public, LF bundle shipped by the pinned SnowCat commit e465fbaf. Its image
+// conversion blocks are identical, but it is not the previous local build.
+export const publicBundleSha256 = '413fe4b95b4bc6e4c580f1103039d1a336793f920d646f65b3682b00d3af0c02';
+export const isolatedPublicBundleSha256 = '4d71dd7b6c1d2f64400c2825e477efe450f0cef71b2816c2df0dc898ae3b4d83';
+const dataPathHunks = [
+  ['let e = this.context.wrapper.NodeQQNTWrapperUtil.getNTUserDataInfoConfig();',
+    'let e = process.env.NAPCAT_QQ_DATA_PATH || this.context.wrapper.NodeQQNTWrapperUtil.getNTUserDataInfoConfig();'],
+  ['let e = t.NodeQQNTWrapperUtil.getNTUserDataInfoConfig();',
+    'let e = process.env.NAPCAT_QQ_DATA_PATH || t.NodeQQNTWrapperUtil.getNTUserDataInfoConfig();'],
+];
 export const originalSourceSha256 = 'b052789ec273758773aa0071e9cf2e2b20c445560334e8f84b23138f63ccdfcf';
 export const originalMessageSourceSha256 = 'cd1dbbc1620c59e2f5472e64845ac1695f025a9a592169df125b2671593f0231';
 export const originalAdapterSourceSha256 = 'efff0d721dbd75d74ed48e69dc8545bd1280c8a583d2e10f51b9184db52a444e';
@@ -109,7 +119,25 @@ function auditedPatch(input, versions, expectedHash) {
   }
   throw Error('Unknown SnowCat build/hash or partially modified patch; no files changed.');
 }
-export const patchBundle = input => auditedPatch(input, [['V0', []], ['V1', bundleHunks], ['V2', [...bundleHunks, ...eventBundleHunks]]], originalBundleSha256);
+export const patchBundle = input => {
+  const versions = [['V0', []], ['V1', bundleHunks], ['V2', [...bundleHunks, ...eventBundleHunks]]];
+  for(const digest of [originalBundleSha256,publicBundleSha256,isolatedPublicBundleSha256]) {
+    try { return auditedPatch(input,versions,digest); } catch { }
+  }
+  throw Error('Unknown SnowCat build/hash or partially modified patch; no files changed.');
+};
+// The native engine's global path and login session's account path both come
+// from the shell helper; Core must read the same root for media and database APIs.
+export function isolatePublicBundle(input) {
+  if(sha256(input)===isolatedPublicBundleSha256)return input;
+  if(sha256(input)!==publicBundleSha256)throw Error('Unknown public SnowCat bundle; data-directory patch was not applied.');
+  const text=transform(input,dataPathHunks);
+  if(sha256(text)!==isolatedPublicBundleSha256)throw Error('Unexpected isolated SnowCat bundle hash.');
+  return text;
+}
+// Captured-block helper for VM behavior tests; installer uses the full-file
+// isolatePublicBundle hash check, never this helper on unverified input.
+export const patchCapturedDataPaths = input => transform(input,dataPathHunks);
 export const patchSource = input => auditedPatch(input, [['V0', []], ['V1', sourceHunks]], originalSourceSha256);
 export const patchMessageSource = input => auditedPatch(input, [['V0', []], ['V2', eventSourceHunks]], originalMessageSourceSha256);
 export const patchAdapterSource = input => auditedPatch(input, [['V0', []], ['V2', adapterSourceHunks]], originalAdapterSourceSha256);

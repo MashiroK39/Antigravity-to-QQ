@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "revision": "e465fbaf7c66e79161c458b457c897cdae6258b4",
+  "qqVersion": "9.9.37-54395",
+  "source": {
+    "name": "SnowCatQQ-e465fbaf.zip",
+    "url": "https://codeload.github.com/DandanLLab/SnowCatQQ/zip/e465fbaf7c66e79161c458b457c897cdae6258b4",
+    "sha256": "a7ee23c4cd186d5bf8e70a2541f19c2c98491e7713a86a1b079e33d3a0cd8238"
+  },
+  "qq": {
+    "name": "QQ_9.9.37_261103_x64_01.exe",
+    "url": "https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.37/release/a2ca1b61/QQ_9.9.37_261103_x64_01.exe"
+  },
+  "sevenZip": {
+    "name": "7z2606-x64.exe",
+    "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe",
+    "sha256": "9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec"
+  },
+  "sevenZipBootstrap": {
+    "name": "7zr.exe",
+    "url": "https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe",
+    "sha256": "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc"
+  },
+  "node": {
+    "name": "node-v24.11.1-win-x64.zip",
+    "url": "https://nodejs.org/dist/v24.11.1/node-v24.11.1-win-x64.zip",
+    "sha256": "5355ae6d7c49eddcfde7d34ac3486820600a831bf81dc3bdca5c8db6a9bb0e76"
+  },
+  "files": {
+    "release-tools/build/napcat.mjs": "413fe4b95b4bc6e4c580f1103039d1a336793f920d646f65b3682b00d3af0c02",
+    "release-tools/build/winmm-v8.dll": "d0d0e56b8d78367e65a38586be7105f23a2356343ce33eea6e8d93fe904079f8",
+    "release-tools/build/snowcat-boot.js": "8b3f84ee1720cc87817fa4a61bbc1e1bf7e0c2540ddb290d61434ae07a6a443c"
+  }
+}

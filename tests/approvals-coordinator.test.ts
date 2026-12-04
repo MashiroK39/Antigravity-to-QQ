@@ -99,7 +99,7 @@ test('shortcuts are private-only, source/account scoped, paused-aware and reject
     await f.coordinator.receive(msg('group'+command,command,{kind:'group',groupId:'55555',mentioned:true}));
     assert.match(f.qq.calls.at(-1)!.text,/群聊不支持权限审批/);
   }
-  f.config.enabled=false;await f.coordinator.receive(msg('paused','/ok'));assert.match(f.qq.calls.at(-1)!.text,/桥接已暂停/);
+  f.config.enabled=false;await f.coordinator.receive(msg('paused','/ok'));assert.match(f.qq.calls.at(-1)!.text,/连接已暂停/);
   assert.equal(f.desktop.submissions.length,0);assert.equal(f.store.list().length,1);
 });
 

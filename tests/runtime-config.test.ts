@@ -6,7 +6,7 @@ import { tmpdir, homedir } from 'node:os';
 import { basename, dirname, join, resolve, parse } from 'node:path';
 import { promisify } from 'node:util';
 import { normalizeQQAdapter, qqAdapterPaths, resolveRuntimeSettings } from '../src/runtime-config.js';
-import { installRuntimeConfigHelper } from './runtime-config-fixture.js';
+import { installRuntimeConfigHelper, installSnowcatConfigureHelper } from './runtime-config-fixture.js';
 
 const prefix='agy-runtime-config-';
 async function fixture(t:any) {
@@ -68,8 +68,8 @@ test('the pre-build Node helper honors AGY_QQ_DATA_DIR, BOM and Unicode without 
 
 test('PowerShell generates matching adapter ports and decodes custom UTF-8 paths without modifying source config', {skip:process.platform!=='win32'},async t=>{
   const root=await fixture(t);await mkdir(join(root,'runtime/snowcat/data/config'),{recursive:true});
-  await writeFile(join(root,'runtime/snowcat/configure.ps1'),await readFile('runtime/snowcat/configure.ps1'));
-  const source='\ufeff'+JSON.stringify({...changed,onebotToken:'ONEBOT_SENTINEL'});await writeFile(join(root,'data/config.json'),source);
+  await installSnowcatConfigureHelper(root);
+  const source='\ufeff'+JSON.stringify({...changed,enabled:false,adminToken:'ADMIN_SENTINEL'.padEnd(32,'x'),onebotToken:'ONEBOT_SENTINEL'.padEnd(32,'x')});await writeFile(join(root,'data/config.json'),source);
   const {stdout,stderr}=await run(root,'runtime/snowcat/configure.ps1');
   assert.doesNotMatch(stdout+stderr,/ONEBOT_SENTINEL/);
   const webui=JSON.parse(await readFile(join(root,'runtime/snowcat/data/config/webui.json'),'utf8'));

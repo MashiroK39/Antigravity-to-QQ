@@ -177,3 +177,32 @@ test('a lost question notice does not turn the task uncertain and can be recover
   await f.start();assert.equal(f.store.list()[0].status,'waiting');await f.coordinator.receive(msg('show','/question'));assert.match(f.qq.calls.at(-1)!.text,/写代码/);
   await f.coordinator.receive(msg('answer','/answer 1'));assert.equal(f.desktop.submissions,1);
 });
+
+for(const kind of ['private','group'] as const)test(`/ques and /ans preserve question IDs, answer modes and ownership in ${kind} chats`,async t=>{
+  const f=fixture();t.after(()=>f.close());
+  const route:Partial<IncomingMessage>=kind==='group'?{kind,groupId:'55555',mentioned:true}:{};
+  f.desktop.snapshot.question!.questions.push({...structuredClone(question.questions[0]),question:'哪些活动？',isMultiSelect:true});
+  const q=await f.start(route);
+  await f.coordinator.receive(msg('alias-question',`/ques Q${q.id}`,route));
+  assert.ok(f.qq.calls.at(-1)!.text.includes(`[Q${q.id}]`));
+  await f.coordinator.receive(msg('alias-question-upper',`/QUES Q${q.id}`,route));
+  assert.ok(f.qq.calls.at(-1)!.text.includes(`[Q${q.id}]`));
+  for(const text of ['/ans','/ans Q999 1','/ques bogus','/answering 1','/questionnaire'])
+    await f.coordinator.receive(msg('invalid-'+text,text,route));
+  await f.coordinator.receive(msg('alias-other-requester',`/ans Q${q.id}.1 1`,{...route,userId:'99999'}));
+  await f.coordinator.receive(msg('alias-image',`/ans Q${q.id}.1 1`,{...route,images:[{file:'ignored'}]}));
+  if(kind==='group')await f.coordinator.receive(msg('alias-no-mention',`/ans Q${q.id}.1 1`,{...route,mentioned:false}));
+  f.config.enabled=false;await f.coordinator.receive(msg('alias-paused',`/ans Q${q.id}.1 1`,route));
+  assert.match(f.qq.calls.at(-1)!.text,/桥接已暂停/);f.config.enabled=true;
+  assert.equal(f.desktop.submissions,0);assert.equal(f.store.list().length,1);
+  await f.coordinator.receive(msg('alias-first',`/ans Q${q.id}.1 text 自定义周末`,route));
+  assert.equal(f.desktop.submissions,0);
+  const answer=msg('alias-second',`/ans Q${q.id}.2 1,2`,route);
+  await f.coordinator.receive(answer);await f.coordinator.receive(answer);
+  assert.equal(f.desktop.submissions,1);
+  const saved=f.store.questions(f.store.list()[0].id)[0];
+  assert.equal(saved.answers[0]?.writeInResponse,'自定义周末');assert.deepEqual(saved.answers[1]?.selectedOptionIds,['a','b']);
+  f.desktop.complete();await f.coordinator.flushReplies();f.advance();await f.coordinator.flushReplies();
+  assert.equal(f.desktop.calls,1);assert.equal(f.store.list().length,1);assert.equal(f.store.list()[0].status,'completed');
+  assert.equal(f.qq.calls.filter(c=>c.text.includes('已根据你的答案继续完成。')).length,1);
+});

@@ -14,6 +14,7 @@ test('manual persona versions are immutable, content-addressed, UTF-8 and restri
   const dir=await fixture(t),p={name:'友善/助手..',content:'你是一位友善助手。\n---\ntrigger: always_on'};
   const a=await ensurePersonaRule(p,dir),again=await ensurePersonaRule(p,dir),b=await ensurePersonaRule({...p,content:'新内容'},dir);
   assert.deepEqual(a,again);assert.notEqual(a.path,b.path);assert.equal(a.name,p.name);
+  assert.match(a.fileName,/^友善_助手__-[a-f0-9]{16}\.md$/);
   assert.ok(!a.fileName.includes('/')&&!a.fileName.includes('..'));
   const file=await readFile(a.path,'utf8');assert.match(file,/^---\ntrigger: manual\ndescription: QQ bridge persona [a-f0-9]+\n---\n/);
   assert.ok(file.endsWith(a.body));assert.ok(a.body.includes(p.content));
@@ -21,7 +22,8 @@ test('manual persona versions are immutable, content-addressed, UTF-8 and restri
 });
 test('empty selections share the ordinary-assistant rule while names and contents create distinct versions',async t=>{
   const dir=await fixture(t),a=await ensurePersonaRule({name:'全局人设',content:''},dir),b=await ensurePersonaRule({name:'Unused',content:'  '},dir);
-  assert.deepEqual(a,b);assert.equal(a.name,'普通助手');assert.match(a.body,/未设置自定义人设，按正常助手方式回复。/);
+  assert.deepEqual(a,b);assert.equal(a.name,'普通助手');assert.equal(a.body,'# 当前人设：普通助手\n\n按正常助手方式回复。\n');
+  assert.match(a.fileName,/^普通助手-[a-f0-9]{16}\.md$/);
   assert.notEqual((await ensurePersonaRule({name:'A',content:'same'},dir)).path,(await ensurePersonaRule({name:'B',content:'same'},dir)).path);
 });
 test('changed files are never overwritten and symlink files are rejected',async t=>{

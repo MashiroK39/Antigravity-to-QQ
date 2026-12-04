@@ -1,8 +1,16 @@
 # Antigravity ↔ QQ 项目测试流程
 
+SnowCat 下载进度的独立回归命令为 `node --test tests/snowcat-download.test.ts`（Node.js 24，无需安装 npm 依赖）。测试模拟下载数据流，覆盖百分比、未知总大小、终端刷新、日志节流、断流重试、校验失败与缓存复用，不下载真实安装包，也不启动 QQ。
+
+SnowCat 安装器的独立回归可运行 `node --import tsx --test tests/snowcat-installer.test.ts tests/qq-start.test.ts tests/snowcat-local-images.test.ts tests/snowcat-event-images.test.ts tests/snowcat-data-path.test.ts`。真实安装、只读检查、重复运行及扫码验收见 [SnowCat 一键安装与修复](snowcat-one-click-installation.md)。这些测试也包含在下文 `npm.cmd test` 中。
+
+重新部署清理脚本的回归命令为 `node --test tests/clean-for-redeploy.test.ts`（Node.js 24，可在清理掉 npm 依赖后运行）。测试只删除临时夹具中的文件，模拟服务和端口，并用临时 PowerShell 子进程真实持有文件来验证占用检查、删除中途遇到新锁及重跑恢复；不会停止日常应用。真实项目核对使用 `powershell.exe -NoProfile -File .\scripts\clean-for-redeploy.ps1 -Preview`，该预览不会停服务或删除文件。
+
+桥接启动及进程记录保护的回归命令为 `node --import tsx --test tests/bridge-start.test.ts`，覆盖端口被占用、构建期间出现端口冲突、进程启动即退出、未绑定全部端口和正常复用等情况，不启动真实服务。
+
 本文提供从环境检查、自动化回归、Doctor 自检，到真实桌面和真实 QQ 验收的完整操作流程。适用环境为 Windows PowerShell、Node.js 24 及当前项目源码。命令均在项目根目录执行。
 
-文档核对日期：2026-11-24。测试脚本后续可能变化，执行前应核对当前源码及 `package.json`。历史验收结果见 [validation.md](validation.md)，安装及运行说明见 [README](../README.md)。本文是独立测试手册，README 中的测试教程继续保留。
+文档核对日期：2026-11-24。测试脚本后续可能变化，执行前应核对当前源码及 `package.json`。历史验收结果见 [validation.md](validation.md)，安装说明见 [安装与首次配置](installation.md)，启停及配置见 [运行维护](operations.md)。本文是完整测试手册；[README](../README.md#常用测试命令) 继续保留常用测试命令。
 
 ## 1. 选择需要执行的测试层级
 
@@ -489,6 +497,7 @@ node --import tsx .\scripts\multichat-smoke.mjs
 | 切换 | `/switch <实际编号>` 或 `/sw <实际编号>` | 下一条消息进入所选历史对话，其他 QQ 来源不受影响 |
 | 重命名 | `/rename <实际编号> 新名称` | 原生标题和后续 `/show` 一致 |
 | 项目对话 | `/project` 后 `/project <实际编号>` | 在所选已有项目中新建对话，`/show` 标明项目名 |
+| 会话命令简写 | `/new 测试别名`、`/rn <实际编号> 别名新名称`、`/proj` 后 `/proj <实际编号>` | 与长命令使用同一任务队列；命名、改名及项目归属正确，重启后历史保留；重复 QQ 事件只执行一次 |
 | 接管电脑对话 | `/recent` 后 `/attach <该列表编号>` | 选中的已有对话加入本私聊历史并切换；`/recent` 与 `/show` 编号不混用 |
 | 错误斜杠消息 | `/not_a_real_command_B1` | 被命令层拦截，不作为普通提示词写入 Antigravity |
 | 人设库 | 管理页保存两个人设，分别指定给同一私聊的不同历史对话 | 切换后下一轮使用对应人设，两个编辑区和未保存草稿互不覆盖 |
@@ -580,6 +589,7 @@ node --import tsx --test .\tests\desktop-pool.test.ts .\tests\parallel-coordinat
 | --- | --- | --- |
 | 原生提问 | 请求模型使用带选项的提问工具，等待真实提问卡出现 | QQ 收到问题、选项和实际 Q 编号；普通文本反问不算此项 |
 | 单选／自定义 | 按卡片发送 `/answer Q编号 2` 或 `/answer Q编号 text 自定义内容` | 答案提交到原问题，原任务继续，后续结果回传 |
+| 问答命令简写 | `/ques`、`/ques Q编号`、`/ans Q编号.1 text 自定义内容`、`/ans Q编号.2 1,3`、`/ans skip` | 查询、题号、自由文本、多选及跳过与长命令一致；只继续原任务，不新增聊天消息；群内仍要求 @ 和原发起人，暂停时不提交答案 |
 | 多题 | 按卡片的 `Q编号.1`、`Q编号.2` 分别答题，必要时发送 `/answer Q编号 submit` | 各题答案完整，只有明确提交后才恢复对应任务 |
 | 跳过 | `/answer Q编号 skip` | 走原生跳过流程，任务状态正确 |
 | 群中作答归属 | 由原发起人 @ 答题，再让另一成员尝试操作同一编号 | 只有允许的原发起人能操作该群问题 |

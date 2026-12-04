@@ -81,6 +81,7 @@ Remove-Item Env:NAPCAT_QUICK_PASSWORD_MD5 -ErrorAction SilentlyContinue
 # Start the same isolated deployment directly. Do not run configure.ps1 or
 # overwrite any WebUI/OneBot settings as a side effect of logging out.
 $qqDir = Join-Path $runtimePath 'qq'
+& (Join-Path $rootPath 'scripts/snowcat/clear-code-cache.ps1') -ProjectRoot $rootPath
 $env:NAPCAT_WORKDIR = Join-Path $runtimePath 'data'
 $env:NAPCAT_QQ_DATA_PATH = $settings.qqDataDir
 $env:AGY_QQ_EVENT_LOCAL_IMAGES = '1'

@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { installRuntimeConfigHelper } from './runtime-config-fixture.js';
+import { installRuntimeConfigHelper, installSnowcatConfigureHelper } from './runtime-config-fixture.js';
 
 const entries = [
   'runtime/snowcat/configure.ps1',
@@ -14,14 +14,13 @@ const entries = [
   'scripts/llbot-configure.ps1',
   'scripts/open-llbot.ps1',
 ] as const;
-const unavailable = process.platform !== 'win32' ? 'Windows PowerShell 5.1 is required' :
-  !existsSync(resolve(entries[0])) ? 'SnowCat runtime is not installed in this checkout' : false;
+const unavailable = process.platform !== 'win32' ? 'Windows PowerShell 5.1 is required' : false;
 const prefix = 'agy-scripts-encoding-';
 const bridgeRelative = 'data/config.json';
 const llbotRelative = 'runtime/llbot/bin/llbot/default_config.json';
 const bridge = {
   port: 18300, onebotPort: 18301,
-  adminToken: 'ADMIN_SECRET_SENTINEL', onebotToken: 'ONEBOT_SECRET_SENTINEL',
+  adminToken: 'ADMIN_SECRET_SENTINEL'.padEnd(32,'x'), onebotToken: 'ONEBOT_SECRET_SENTINEL'.padEnd(32,'x'),enabled:false,
   persona: '中文人设：你好，世界！🌏',
   desktop: { targetTitle: 'QQ 群聊问候 - Outside of Project - Antigravity', conversationTitle: 'QQ 群聊问候' },
 };
@@ -32,7 +31,9 @@ async function fixture(bom: boolean, action: (root: string) => Promise<void>) {
   const root = join(temporary, '中文项目');
   try {
     await installRuntimeConfigHelper(root);
+    await installSnowcatConfigureHelper(root);
     for (const entry of entries) {
+      if(entry==='runtime/snowcat/configure.ps1')continue;
       const destination = join(root, entry);
       await mkdir(dirname(destination), { recursive: true });
       await writeFile(destination, await readFile(resolve(entry)));

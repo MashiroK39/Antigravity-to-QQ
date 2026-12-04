@@ -1,9 +1,9 @@
 import type { QuestionAnswer, QuestionEntry } from './desktop-questions.js';
 
-export const ANSWER_USAGE='选择：/answer Q7 2；多选：/answer Q7 1,3；自定义：/answer Q7 text 内容；跳过：/answer Q7 skip。只有一个待答提问时可省略 Q7。发送 /question 重新查看。';
+export const ANSWER_USAGE='选择：/answer Q7 2；多选：/answer Q7 1,3；自定义：/answer Q7 text 内容；跳过：/answer Q7 skip。只有一个待答提问时可省略 Q7。发送 /question 重新查看。简写：/ans 作答，/ques 查看提问。';
 export type AnswerCommand={id?:number;index?:number;value:string};
 export function parseAnswer(command:string):AnswerCommand|undefined {
-  const match=/^\/answer\s+(?:(Q([1-9][0-9]*)(?:\.([1-9][0-9]*))?)\s+)?([\s\S]+)$/i.exec(command.trim());
+  const match=/^\/(?:answer|ans)\s+(?:(Q([1-9][0-9]*)(?:\.([1-9][0-9]*))?)\s+)?([\s\S]+)$/i.exec(command.trim());
   if(!match)return;
   const id=match[2]?Number(match[2]):undefined,index=match[3]?Number(match[3])-1:undefined;
   if((id!==undefined&&!Number.isSafeInteger(id))||(index!==undefined&&!Number.isSafeInteger(index)))return;
