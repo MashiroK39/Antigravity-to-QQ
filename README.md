@@ -56,7 +56,7 @@ flowchart LR
 - [Antigravity 官方下载](https://antigravity.google/download)：选择 **Antigravity App** 对应的 Windows 版本，不是 CLI 或 IDE 插件。
 - [PowerShell 官方安装说明](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows?view=powershell-7.6)：已有 Windows PowerShell 5.1 时，不必额外安装 PowerShell 7。
 - [SnowCatQQ 项目](https://github.com/DandanLLab/SnowCatQQ)：社区 QQ 接入端。
-- [QQ 官网](https://im.qq.com/index/#/windows)：QQ下载，如果官网只能下载新版本可用 [官方9.9.37下载链接](https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.37/release/a2ca1b61/QQ_9.9.37_261103_x64_01.exe?sign=624a0e24177cf330dd14aca2136cbc70&t=1796278790) 下载。
+- [QQ 官网](https://im.qq.com/index/#/windows)：QQ下载，如果官网只能下载新版本可用 [QQ9.9.37网盘下载链接](https://pan.quark.cn/s/8799858808a1?pwd=8aTu) 下载。
 
 ## 快速安装运行
 
