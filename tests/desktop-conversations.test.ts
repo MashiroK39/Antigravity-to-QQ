@@ -30,6 +30,7 @@ async function fakeConversations(options: { timeoutMs?: number; onSend?: () => v
   queuedDeliveryPreference?:string; afterDeliveryRead?:(dom:JSDOM)=>void;
   nativeCommands?: boolean;
   compactWithoutReply?: boolean;
+  cachedPersonaCatalog?: boolean; beforeReload?: (dom:JSDOM)=>void;
   projects?: DesktopProject[]; wrongProjectOnCreate?: boolean;
   onRender?: (dom: JSDOM, id: string | undefined) => void; onInput?: () => void;
   routeNavigation?: (destination: string, dom: JSDOM, render: (id: string | undefined) => void) => void;
@@ -49,8 +50,15 @@ async function fakeConversations(options: { timeoutMs?: number; onSend?: () => v
   const queued:string[]=[],keys:number[]=[];
   let immediateSubmission=false,preferenceReads=0;
   (dom.window as any).__APP_CONFIG__={csrfToken:'fixture-only'};
+  let cachedRules=new Set<string>();
+  if(options.cachedPersonaCatalog){
+    (dom.window as any).__APP_CONFIG__.appVersion='2.38.0';
+    Object.defineProperty(dom.window.performance,'timeOrigin',{value:Date.now()-5000,configurable:true});
+    dom.window.localStorage.setItem('agy_session_csrf_token','fixture-only');
+  }
   (dom.window as any).TextDecoder=TextDecoder;
-  (dom.window as any).fetch=async(url:string)=>{
+  (dom.window as any).fetch=async(url:string,init:any)=>{
+    assert.equal(init.headers['x-codeium-csrf-token'],'fixture-only');
     if(url.endsWith('/JetboxSubscribeToSummaries')) {
       const payload=Buffer.from(JSON.stringify({updates:options.nativeSummaries??{}}));
       const frame=Buffer.alloc(5+payload.length);frame.writeUInt32BE(payload.length,1);payload.copy(frame,5);let offset=0;
@@ -125,6 +133,12 @@ async function fakeConversations(options: { timeoutMs?: number; onSend?: () => v
   };
   (dom.window as unknown as { __fixtureNavigate: (id: string) => void }).__fixtureNavigate = id => options.routeNavigation?.(id, dom, render);
   (dom.window as unknown as { __fixtureNewOrdinary: () => void }).__fixtureNewOrdinary = () => {homeProject=undefined;events.push('new');render(undefined);};
+  (dom.window as any).__fixtureReload=()=>{
+    events.push('reload');cachedRules=new Set(readdirSync(personaRulesDirectory));
+    Object.defineProperty(dom.window.performance,'timeOrigin',{value:Date.now()+1,configurable:true});
+    delete (dom.window as any).__APP_CONFIG__.csrfToken;
+    render(current);
+  };
   render(originalId);
   const server = createServer((_request, response) => {
     response.setHeader('content-type', 'application/json');
@@ -137,10 +151,12 @@ async function fakeConversations(options: { timeoutMs?: number; onSend?: () => v
     try {
       if (request.method === 'Runtime.enable') socket.send(JSON.stringify({ method: 'Runtime.executionContextCreated', params: { context: { id: 1, auxData: { isDefault: true } } } }));
       else if (request.method === 'Runtime.evaluate') {
+        if(request.params.expression.includes('location.reload();'))options.beforeReload?.(dom);
         // JSDOM does not implement full-page navigation. Execute the real adapter
         // expression, replacing only the browser's location.assign boundary.
         const expression = request.params.expression
           .replace("location.assign(new URL('/?project=outside-of-project',location.href).href);", "window.__fixtureNewOrdinary();")
+          .replace('location.reload();','window.__fixtureReload();')
           .replace(options.routeNavigation ? "location.assign(new URL('/c/' + destination + (projectId ? '?project='+encodeURIComponent(projectId) : ''), location.href).href);" : 'fixture-disabled-placeholder', 'window.__fixtureNavigate(destination);');
         const value=dom.window.eval(expression);
         result = { result: { value: request.params.awaitPromise?await value:value } };
@@ -159,6 +175,7 @@ async function fakeConversations(options: { timeoutMs?: number; onSend?: () => v
         else input.textContent = request.params.text;
         if(request.params.text.startsWith(' @rules:')){
           const name=request.params.text.slice(' @rules:'.length),body=readFileSync(join(personaRulesDirectory,name),'utf8').split('\n---\n').slice(1).join('\n---\n');
+          if(options.cachedPersonaCatalog&&!cachedRules.has(name))return socket.send(JSON.stringify({id:request.id,result:{}}));
           const list=document.createElement('div');list.setAttribute('role','listbox');const row=document.createElement('div');row.setAttribute('role','option');
           const label=document.createElement('span');label.dataset.testid='menu-option-label';label.textContent=name;
           const description=document.createElement('span');description.dataset.testid='menu-option-description';description.textContent=body;row.append(label,description);list.append(row);document.body.append(list);
@@ -220,6 +237,46 @@ test('home composer is accepted only in explicit creation mode and keeps identit
     app.dom.window.document.querySelector('[contenteditable]')!.textContent = 'Draft';
     assert.equal((app.dom.window.eval(snapshotExpression(true)) as DomSnapshot).conversationKey, home.conversationKey);
   } finally { await app.close(); }
+});
+
+test('new persona versions refresh the cached native catalog before input, retaining UUID and stored session on subsequent turns',async()=>{
+  const app=await fakeConversations({cachedPersonaCatalog:true});
+  try{
+    for(const content of ['First persona','Changed persona']){
+      const result=await app.bridge.runConversation(app.binding(originalId),app.binding(savedId),'Fixture','Probe '+content,{persona:{name:'Compat',content},immediateSend:true});
+      assert.equal(result.status,'completed',result.error);
+    }
+    assert.deepEqual(app.sent.map(row=>row.id),[savedId,savedId]);
+    assert.equal(app.events.filter(value=>value==='reload').length,2);
+    assert.equal(app.events.filter(value=>value==='persona').length,2);
+    assert.ok(app.events.indexOf('reload')<app.events.indexOf('input'));
+    const again=await app.bridge.runConversation(app.binding(savedId),app.binding(savedId),'Fixture','Unchanged persona',{persona:{name:'Compat',content:'Changed persona'}});
+    assert.equal(again.status,'completed',again.error);
+    assert.equal(app.events.filter(value=>value==='reload').length,2,'Existing catalog version must not reload');
+    assert.equal(app.sent.length,3);
+  }finally{await app.close();}
+});
+
+test('a bare native home route explicitly enters outside-of-project before ordinary chat creation',async()=>{
+  const app=await fakeConversations({projects:[{id:'last-project',name:'Last selected project'}]});
+  try{
+    app.render(undefined);app.dom.window.history.replaceState({},'','/');
+    const result=await app.bridge.runConversation(app.binding(originalId),undefined,'Fixture','Ordinary message');
+    assert.equal(result.status,'completed',result.error);
+    assert.equal(app.events[0],'new');assert.equal(app.sent.length,1);
+    assert.equal(app.dom.window.location.search,'');
+    assert.equal(app.current,createdId);
+  }finally{await app.close();}
+});
+
+test('a foreign draft arriving at the reload boundary survives and prevents reload, navigation and send',async()=>{
+  const app=await fakeConversations({cachedPersonaCatalog:true,beforeReload:dom=>{dom.window.document.querySelector('[contenteditable]')!.textContent='Human draft';}});
+  try{
+    const result=await app.bridge.runConversation(app.binding(originalId),app.binding(savedId),'Fixture','Probe',{persona:{name:'Compat',content:'New persona'}});
+    assert.equal(result.status,'failed');assert.match(result.error!,/状态已变化/);
+    assert.equal(app.dom.window.document.querySelector('[contenteditable]')!.textContent,'Human draft');
+    assert.deepEqual(app.events,[]);assert.deepEqual(app.sent,[]);
+  }finally{await app.close();}
 });
 
 test('saved conversation switches by exact UUID despite duplicate titles and binds before input', async () => {

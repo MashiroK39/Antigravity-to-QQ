@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 
 export type PersonaSelection = {name:string;content:string};
 export type PersonaRuleMetadata = {name:string;version:string;fileName:string};
-export type PersonaRule = PersonaRuleMetadata & {path:string;uri:string;body:string};
+export type PersonaRule = PersonaRuleMetadata & {path:string;uri:string;body:string;modifiedAt:number};
 
 /** Immutable, manually attached rules: never change an always-on user rule. */
 export async function ensurePersonaRule(persona:PersonaSelection,directory=join(homedir(),'.gemini','config','rules')):Promise<PersonaRule> {
@@ -24,5 +24,5 @@ export async function ensurePersonaRule(persona:PersonaSelection,directory=join(
   try{await writeFile(path,expected,{encoding:'utf8',flag:'wx'});}catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;}
   const stat=await lstat(path);
   if(!stat.isFile()||stat.isSymbolicLink()||await readFile(path,'utf8')!==expected)throw new Error('人设规则文件被修改或发生冲突，未发送。');
-  return {name,version,fileName,path,uri:pathToFileURL(path).href,body};
+  return {name,version,fileName,path,uri:pathToFileURL(path).href,body,modifiedAt:stat.mtimeMs};
 }

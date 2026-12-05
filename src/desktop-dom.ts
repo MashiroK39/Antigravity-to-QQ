@@ -518,13 +518,12 @@ export function navigationExpression(currentKey: string, destination: 'new' | st
         links[0].click(); return 'project';
       }
       const currentProject = new URLSearchParams(location.search).get('project');
-      if (currentProject && currentProject !== 'outside-of-project') {
+      // A bare home route now inherits the last selected project. Always make
+      // ordinary chat creation explicit, including when already on that home.
+      if (!state.conversationKey.startsWith('home:') || currentProject !== 'outside-of-project') {
         location.assign(new URL('/?project=outside-of-project',location.href).href);return 'outside-project';
       }
-      if (state.conversationKey.startsWith('home:')) return 'already-home';
-      const buttons = [...document.querySelectorAll('a[data-testid="new-conversation-button"][href="/"]')];
-      if (buttons.length !== 1) throw new Error('无法唯一定位新会话入口。');
-      buttons[0].click(); return 'new';
+      return 'already-home';
     }
     if (state.conversationKey === 'id:' + destination) return 'already-selected';
     const rows = [...document.querySelectorAll('[data-testid="conversation-row-sidebar"]')].filter(n => n.getAttribute('data-cascade-id') === destination);

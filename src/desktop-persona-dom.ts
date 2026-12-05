@@ -1,13 +1,30 @@
 import {inspectDesktopDom} from './desktop-dom.js';
+import {readNativeCsrf} from './desktop-native-auth.js';
 import type {PersonaRule} from './persona-rules.js';
 
 /** The same read-only native catalog request is used by submissions and diagnostics. */
 export function nativeRulesExpression():string {
-  return `(async()=>{const response=await fetch('/exa.language_server_pb.LanguageServerService/GetAllRules',{method:'POST',headers:{'Content-Type':'application/json','Connect-Protocol-Version':'1','x-codeium-csrf-token':window.__APP_CONFIG__?.csrfToken},body:JSON.stringify({workspaceUris:[]})});
+  return `(async()=>{const __name=value=>value;const csrf=(${readNativeCsrf.toString()})();if(!csrf)throw Error('未取得桌面人设目录的本机读取凭据。');const response=await fetch('/exa.language_server_pb.LanguageServerService/GetAllRules',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Connect-Protocol-Version':'1','x-codeium-csrf-token':csrf},body:JSON.stringify({workspaceUris:[]})});
     if(!response.ok)throw new Error('无法读取 Antigravity 原生规则目录，未发送。');const rules=(await response.json()).memories;
     if(!Array.isArray(rules))throw new Error('Antigravity 原生规则接口不兼容，未发送。');return rules;})()`;
 }
 function personaMenuRows():Element[]{return Array.from(document.querySelectorAll('[role="listbox"] [role="option"]'));}
+
+/** Newer standalone clients keep their mention catalog for five minutes. A rule
+ * created after this document loaded needs a fresh page before staging input. */
+export function personaCatalogRefreshExpression(key:string,modifiedAt:number,reload=false):string {
+  return `(()=>{const __name=value=>value;
+    if(!document.body.classList.contains('theme-standalone')||!document.querySelector('.agy-shell')||!window.__APP_CONFIG__?.appVersion)return null;
+    const state=(${inspectDesktopDom.toString()})(true);
+    if(!state.supported||state.conversationKey!==${JSON.stringify(key)}||state.busy||state.waiting||state.error||state.draft||state.rules?.length||state.attachments.length||state.untrackedAttachments)throw Error('刷新人设目录前桌面状态已变化，未刷新或发送。');
+    const timeOrigin=performance.timeOrigin,modifiedAt=${JSON.stringify(modifiedAt)};
+    if(!Number.isFinite(timeOrigin)||timeOrigin<=0||!Number.isFinite(modifiedAt)||modifiedAt<=0)throw Error('无法核对人设目录缓存时间，未刷新或发送。');
+    if(modifiedAt<=timeOrigin)return null;
+    const result={timeOrigin,href:location.href};
+    ${reload?'location.reload();':''}
+    return result;})()`;
+}
+
 export function personaMenuProbeExpression(fileName:string):string {
   return `(()=>{const rows=(${personaMenuRows.toString()})().filter(row=>row.querySelector('[data-testid="menu-option-label"]')?.textContent?.trim()===${JSON.stringify(fileName)});return {matches:rows.length,described:rows.length===1&&!!rows[0].querySelector('[data-testid="menu-option-description"]')?.textContent?.trim()};})()`;
 }

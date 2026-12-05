@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {JSDOM} from 'jsdom';
 import {ensurePersonaRule} from '../src/persona-rules.js';
-import {personaCatalogExpression,selectPersonaRuleExpression} from '../src/desktop-persona-dom.js';
+import {personaCatalogExpression,personaCatalogRefreshExpression,selectPersonaRuleExpression} from '../src/desktop-persona-dom.js';
 import {actionExpression,snapshotExpression,navigationExpression} from '../src/desktop-dom.js';
 import {Store} from '../src/store.js';
 
@@ -15,6 +15,7 @@ test('manual persona versions are immutable, content-addressed, UTF-8 and restri
   const a=await ensurePersonaRule(p,dir),again=await ensurePersonaRule(p,dir),b=await ensurePersonaRule({...p,content:'新内容'},dir);
   assert.deepEqual(a,again);assert.notEqual(a.path,b.path);assert.equal(a.name,p.name);
   assert.match(a.fileName,/^友善_助手__-[a-f0-9]{16}\.md$/);
+  assert.ok(Number.isFinite(a.modifiedAt)&&a.modifiedAt>0);
   assert.ok(!a.fileName.includes('/')&&!a.fileName.includes('..'));
   const file=await readFile(a.path,'utf8');assert.match(file,/^---\ntrigger: manual\ndescription: QQ bridge persona [a-f0-9]+\n---\n/);
   assert.ok(file.endsWith(a.body));assert.ok(a.body.includes(p.content));
@@ -37,6 +38,41 @@ test('changed files are never overwritten and symlink files are rejected',async 
 function dom(){
   return new JSDOM(`<section class="antigravity-agent-side-panel" data-conversation-id="fixture"><div data-testid="agent-input-box"><div contenteditable="true" role="combobox" data-lexical-editor="true" aria-label="Message input" tabindex="0"></div><button aria-label="Send">Send</button></div><div data-message-author-role="user" data-message-id="1"><div data-testid="user-message-content"><div class="whitespace-pre-wrap"><span data-uri="rule:earlier.md">earlier.md</span> My question</div></div></div></section>`,{url:'https://127.0.0.1/c/fixture',runScripts:'outside-only'});
 }
+
+function cachedRuleDom(){
+  const d=dom();d.window.document.body.classList.add('theme-standalone');
+  const shell=d.window.document.createElement('div');shell.className='agy-shell';d.window.document.body.append(shell);
+  (d.window as any).__APP_CONFIG__={appVersion:'2.38.0'};
+  Object.defineProperty(d.window.performance,'timeOrigin',{value:1000,configurable:true});
+  return d;
+}
+
+test('a rule created after a native document loaded requires a fresh catalog, while older rules and legacy layouts do not',()=>{
+  const d=cachedRuleDom();try{
+    assert.equal(d.window.eval(personaCatalogRefreshExpression('id:fixture',999)),null);
+    assert.equal(d.window.eval(personaCatalogRefreshExpression('id:fixture',1000)),null);
+    const fresh=d.window.eval(personaCatalogRefreshExpression('id:fixture',1001));
+    assert.equal(fresh.timeOrigin,1000);assert.equal(fresh.href,d.window.location.href);
+    Object.defineProperty(d.window.performance,'timeOrigin',{value:1002});
+    assert.equal(d.window.eval(personaCatalogRefreshExpression('id:fixture',1001)),null,'A verified new document must not reload twice');
+    delete (d.window as any).__APP_CONFIG__.appVersion;
+    assert.equal(d.window.eval(personaCatalogRefreshExpression('id:fixture',2000)),null);
+  }finally{d.window.close();}
+});
+
+test('catalog refresh refuses foreign drafts, native rules, attachments and changed conversation identity before navigation',()=>{
+  for(const change of ['draft','rule','image','identity'] as const){
+    const d=cachedRuleDom();try{
+      const input=d.window.document.querySelector('[contenteditable]')!;
+      if(change==='draft')input.textContent='User draft';
+      if(change==='rule')input.innerHTML='<span data-uri="rule:existing.md">existing.md</span>';
+      if(change==='image')d.window.document.querySelector('[data-testid="agent-input-box"]')!.insertAdjacentHTML('beforeend','<div data-testid="input-attachment"><button data-testid="input-attachment-remove" aria-label="Remove unknown.png"></button><button data-testid="input-attachment-open"><img alt="unknown.png"></button></div>');
+      const key=change==='identity'?'id:other':'id:fixture';
+      for(const reload of [false,true])assert.throws(()=>d.window.eval(personaCatalogRefreshExpression(key,2000,reload)),/状态已变化/);
+      if(change==='draft')assert.equal(input.textContent,'User draft');
+    }finally{d.window.close();}
+  }
+});
 test('native rule labels are excluded from canonical text but pre-existing rules still block edits and navigation',()=>{
   const d=dom();try{
     const input=d.window.document.querySelector('[contenteditable]')!;input.innerHTML='<span data-uri="rule:persona.md">persona.md</span> ';
@@ -51,7 +87,7 @@ test('native rule labels are excluded from canonical text but pre-existing rules
 test('native catalog must match manual trigger, exact file URI, unmodified content and a unique menu name',async t=>{
   const dir=await fixture(t),rule=await ensurePersonaRule({name:'中文角色',content:'Secret role'},dir),d=dom();t.after(()=>d.window.close());
   let entry:any={scope:{projectScope:{filePath:rule.fileName,absoluteFilePath:rule.uri,trigger:'CORTEX_MEMORY_TRIGGER_MANUAL'}},textMemory:{content:'\n'+rule.body}};
-  let entries=[entry];(d.window as any).fetch=async()=>({ok:true,json:async()=>({memories:entries})});
+  let entries=[entry];(d.window as any).__APP_CONFIG__={csrfToken:'test-only'};(d.window as any).fetch=async()=>({ok:true,json:async()=>({memories:entries})});
   assert.equal(await d.window.eval(personaCatalogExpression(rule)),true);
   for(const change of [{absoluteFilePath:'file:///other.md'},{trigger:'CORTEX_MEMORY_TRIGGER_ALWAYS_ON'}]){
     const previous={...entry.scope.projectScope};Object.assign(entry.scope.projectScope,change);await assert.rejects(d.window.eval(personaCatalogExpression(rule)),/不匹配/);entry.scope.projectScope=previous;

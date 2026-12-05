@@ -42,6 +42,7 @@ flowchart LR
 ## 环境与范围
 
 - Windows 桌面环境，Antigravity App 已安装、登录且可正常回复，并通过项目脚本以调试端口启动。
+- 已适配 Antigravity App **2.38.0**。
 - Bridge 需要 **Node.js 24+**、npm 和 PowerShell 5.1／7 。
 - QQ 接入端需支持 **OneBot11 反向 WebSocket**。当前推荐固定兼容版本的 SnowCat；日常 QQ 可以同时运行。
 - Mermaid 绘图使用 Edge 或 Chrome。
@@ -55,7 +56,7 @@ flowchart LR
 - [Antigravity 官方下载](https://antigravity.google/download)：选择 **Antigravity App** 对应的 Windows 版本，不是 CLI 或 IDE 插件。
 - [PowerShell 官方安装说明](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows?view=powershell-7.6)：已有 Windows PowerShell 5.1 时，不必额外安装 PowerShell 7。
 - [SnowCatQQ 项目](https://github.com/DandanLLab/SnowCatQQ)：社区 QQ 接入端。
-- [QQ 官网](https://im.qq.com/index/#/windows)：QQ下载
+- [QQ 官网](https://im.qq.com/index/#/windows)：QQ下载，如果官网只能下载新版本可用 [官方9.9.37下载链接](https://qqdl.gtimg.cn/qqfile/QQNTV2/9.9.37/release/a2ca1b61/QQ_9.9.37_261103_x64_01.exe?sign=624a0e24177cf330dd14aca2136cbc70&t=1796278790) 下载。
 
 ## 快速安装运行
 
@@ -72,6 +73,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-snowca
 ```
 
 安装器部署固定兼容的 SnowCat／QQ、配置 OneBot11，默认安装 Bridge 依赖并启动到扫码阶段。国内网络连接Github下载SnowCat(大约50MB)会比较慢，建议科学上网。
+
+**失败可直接重复运行，不会重复下载安装包**。
 
 
 

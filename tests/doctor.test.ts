@@ -53,6 +53,7 @@ async function fixture(t:any,options:{contexts?:number;silent?:boolean;noRules?:
   const bridge=new DesktopBridge({pollMs:25,timeoutMs:500});
   t.mock.method(bridge,'openWorkerWindow',async (_base,marker)=>{
     const targetId='scratch-'+(++created),entry=add(targetId);entry.dom.window.name=marker;
+    (entry.dom.window as any).__APP_CONFIG__={csrfToken:'fixture-only'};
     (entry.dom.window as any).fetch=async()=>{catalogReads++;return {ok:!options.rulesUnavailable,json:async()=>({memories:options.noRules?[]:[{scope:{projectScope:{filePath:ruleName,trigger:'CORTEX_MEMORY_TRIGGER_MANUAL'}},textMemory:{content:privateText}}]})};};
     return {endpoint,targetId};
   });

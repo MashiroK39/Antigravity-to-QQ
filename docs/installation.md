@@ -25,7 +25,7 @@
 | Node.js | **24 或更高版本**，建议优先使用已验证的 24.x 系列 | `v24.18.0`；运行桥接，提供内置 `node:sqlite` |
 | npm | 随 Node.js 安装，终端能找到 `npm.cmd` | `11.16.0`；安装依赖及构建 |
 | PowerShell | Windows PowerShell 5.1 或 PowerShell 7 | 已验证 5.1 和 7.6 |
-| Antigravity App | 已安装、已登录，能够在桌面正常得到模型回复 | 须以本地调试端口启动 |
+| Antigravity App | 已安装、已登录，能够在桌面正常得到模型回复 | 已更新 2.38.0，须以本地调试端口启动 |
 | QQ 接入端 | 能登录普通 QQ，并支持 **OneBot11 反向 WebSocket** | SnowCatQQ，QQ 核心 `9.9.37-54395` |
 | 浏览器 | 可访问本机 HTTP 管理页 | 无需浏览器扩展 |
 | Mermaid 绘图 | Microsoft Edge 或 Google Chrome | 首次绘图时启动独立无头浏览器，连续绘图复用进程，空闲 3 分钟后自动关闭 |

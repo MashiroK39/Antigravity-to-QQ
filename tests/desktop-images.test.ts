@@ -74,6 +74,7 @@ async function fakeImages(options: { timeoutMs?: number; onUpload?: (app: Fixtur
       Object.defineProperty(preview, key, { value, configurable: true });
     document.querySelector('#attachments')!.appendChild(card); return card;
   };
+  (dom.window as any).__fixtureNewOrdinary=()=>{events.push('new');render(undefined);dom.window.history.replaceState({},'','/?project=outside-of-project');};
   render(originalId);
   const server = createServer((_request, response) => {
     response.setHeader('content-type', 'application/json');
@@ -86,7 +87,10 @@ async function fakeImages(options: { timeoutMs?: number; onUpload?: (app: Fixtur
     try {
       if (request.method === 'Runtime.enable') socket.send(JSON.stringify({ method: 'Runtime.executionContextCreated', params: { context: { id: 1, auxData: { isDefault: true } } } }));
       else if (request.method === 'Runtime.evaluate') {
-        const value = dom.window.eval(request.params.expression);
+        // JSDOM has no full-page navigation; keep the production guard and
+        // replace only its observed ordinary-home navigation boundary.
+        const expression=request.params.expression.replace("location.assign(new URL('/?project=outside-of-project',location.href).href);","window.__fixtureNewOrdinary();");
+        const value = dom.window.eval(expression);
         if (request.params.returnByValue === false) { assert.ok(value instanceof dom.window.HTMLInputElement); result = { result: { objectId: 'file-input' } }; }
         else result = { result: { value } };
       } else if (request.method === 'DOM.setFileInputFiles') {
@@ -138,7 +142,7 @@ test('first-turn image upload remains owned by the home composer and captures th
     const result = await app.bridge.runConversation(app.binding, undefined, 'Image group', 'Describe image', {
       images: [app.image], onBinding: binding => { bindings.push(binding); },
     });
-    assert.equal(result.status, 'completed'); assert.deepEqual(app.events, ['new', 'upload', 'input', 'send']);
+    assert.equal(result.status, 'completed',result.error); assert.deepEqual(app.events, ['new', 'upload', 'input', 'send']);
     assert.equal(bindings.length, 1); assert.equal(bindings[0].conversationKey, `id:${createdId}`);
     assert.equal(app.sent[0].prompt, '【QQ 会话：Image group】\nDescribe image');
   } finally { await app.close(); }

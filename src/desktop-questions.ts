@@ -1,6 +1,7 @@
 import {approvalFromSpec,permissionForDecision,supportedApprovalAction,type DesktopApproval,type ApprovalDecision} from './approvals.js';
 import { childPermissions } from './desktop-permission-children.js';
 import { nativeSummarySnapshot } from './desktop-recents.js';
+import {readNativeCsrf} from './desktop-native-auth.js';
 /** Only public interaction details and responses leave the desktop page. */
 export type QuestionEntry = {question:string;options:Array<{id:string;text:string}>;isMultiSelect:boolean};
 export type QuestionAnswer = {selectedOptionIds:string[];writeInResponse:string;skipped:boolean};
@@ -19,7 +20,7 @@ async function questionInteraction(conversation:string,turn:number,expectedPromp
   submission?:{kind:'question';question:DesktopQuestion;answers:QuestionAnswer[]}|{kind:'approval';approval:DesktopApproval;decision:ApprovalDecision}):Promise<QuestionRunSnapshot|QuestionSubmission> {
   if (!document.body.classList.contains('theme-standalone') || !document.querySelector('.agy-shell') ||
       location.protocol!=='https:' || location.hostname!=='127.0.0.1') throw new Error('当前桌面不支持提问同步。');
-  const csrf=(window as Window & {__APP_CONFIG__?:{csrfToken?:string}}).__APP_CONFIG__?.csrfToken;
+  const csrf=readNativeCsrf();
   if(!csrf)throw new Error('未取得桌面的本机交互凭据。');
   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),6500);
   const request=async(method:string,body:unknown)=>{
@@ -131,7 +132,7 @@ async function questionInteraction(conversation:string,turn:number,expectedPromp
 function expression(conversationKey:string,turn:number,prompt:string,submission?:{kind:'question';question:DesktopQuestion;answers:QuestionAnswer[]}|{kind:'approval';approval:DesktopApproval;decision:ApprovalDecision}):string {
   if(!/^id:[a-f0-9-]{36}$/i.test(conversationKey)||!Number.isSafeInteger(turn)||turn<0||!prompt.trim()||prompt.length>100000)
     throw new Error('提问会话定位信息无效');
-  return `(() => { const __name = value => value; const supportedApprovalAction=${supportedApprovalAction.toString()}; const approvalFromSpec=${approvalFromSpec.toString()}; const nativeSummarySnapshot=${nativeSummarySnapshot.toString()}; const childPermissions=${childPermissions.toString()}; return (${questionInteraction.toString()})(${JSON.stringify(conversationKey.slice(3))},${turn},${JSON.stringify(prompt)},approvalFromSpec,(${permissionForDecision.toString()}),${JSON.stringify(submission)}); })()`;
+  return `(() => { const __name = value => value; const readNativeCsrf=${readNativeCsrf.toString()}; const supportedApprovalAction=${supportedApprovalAction.toString()}; const approvalFromSpec=${approvalFromSpec.toString()}; const nativeSummarySnapshot=${nativeSummarySnapshot.toString()}; const childPermissions=${childPermissions.toString()}; return (${questionInteraction.toString()})(${JSON.stringify(conversationKey.slice(3))},${turn},${JSON.stringify(prompt)},approvalFromSpec,(${permissionForDecision.toString()}),${JSON.stringify(submission)}); })()`;
 }
 export const readQuestionsExpression=(key:string,turn:number,prompt:string)=>expression(key,turn,prompt);
 export const answerQuestionExpression=(key:string,turn:number,prompt:string,question:DesktopQuestion,answers:QuestionAnswer[])=>expression(key,turn,prompt,{kind:'question',question,answers});

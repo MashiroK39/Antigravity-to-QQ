@@ -1,4 +1,5 @@
 import { replySpans } from './reply-math.js';
+import {readNativeCsrf} from './desktop-native-auth.js';
 import { expandReplyDisclosures } from './reply-disclosures.js';
 import { isDeepStrictEqual } from 'node:util';
 import type { ReplyTable } from './reply-table.js';
@@ -57,7 +58,7 @@ export function structuredReplySource(raw: ConversationReplies, turn: number, pr
 async function readReplies(conversation: string, turn: number|string): Promise<ConversationReplies> {
   if (!document.body.classList.contains('theme-standalone') || !document.querySelector('.agy-shell') ||
       location.protocol !== 'https:' || location.hostname !== '127.0.0.1') throw new Error('当前桌面不支持后续回复读取。');
-  const csrf = (window as Window & {__APP_CONFIG__?:{csrfToken?:string}}).__APP_CONFIG__?.csrfToken;
+  const csrf = readNativeCsrf();
   if (!csrf) throw new Error('未取得桌面的本机读取凭据。');
   const abort = new AbortController();
   const timer = setTimeout(()=>abort.abort(),6500);
@@ -117,5 +118,5 @@ async function readReplies(conversation: string, turn: number|string): Promise<C
 
 export function conversationRepliesExpression(conversationKey:string,turn:number|string): string {
   if (!/^id:[a-f0-9-]{36}$/i.test(conversationKey) || (typeof turn==='string' ? !turn.trim()||turn.length>20000 : !Number.isSafeInteger(turn)||turn<0)) throw new Error('后续回复定位无效');
-  return `(() => { const __name = value => value; return (${readReplies.toString()})(${JSON.stringify(conversationKey.slice(3))},${JSON.stringify(turn)}); })()`;
+  return `(() => { const __name = value => value; const readNativeCsrf=${readNativeCsrf.toString()}; return (${readReplies.toString()})(${JSON.stringify(conversationKey.slice(3))},${JSON.stringify(turn)}); })()`;
 }

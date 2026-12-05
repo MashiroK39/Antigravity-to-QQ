@@ -15,7 +15,7 @@ import type {DesktopApproval,ApprovalDecision} from './approvals.js';
 import { immediateDeliveryExpression } from './desktop-delivery.js';
 import { recentConversationsExpression, type NativeConversation } from './desktop-recents.js';
 import {ensurePersonaRule,type PersonaSelection,type PersonaRuleMetadata} from './persona-rules.js';
-import {nativeRulesExpression,personaMenuProbeExpression,personaCatalogExpression,selectPersonaRuleExpression} from './desktop-persona-dom.js';
+import {nativeRulesExpression,personaMenuProbeExpression,personaCatalogExpression,personaCatalogRefreshExpression,selectPersonaRuleExpression} from './desktop-persona-dom.js';
 import {doctorDomExpression,doctorGuardExpression,doctorSelectionExpression,doctorChecks,type DoctorDom,type DoctorCheck,type DoctorWindow} from './doctor-dom.js';
 import type { GroupGuard } from './group-guard.js';
 import { recoveryExpression, recoveryActionExpression, type RecoveryState } from './admin-dom.js';
@@ -819,7 +819,7 @@ export class DesktopBridge {
     }
   }
   private async withConversation<T>(base: Locator, saved: DesktopBinding | undefined,
-    options: Pick<RunOptions,'signal'|'recoverMissingConversation'|'project'>,
+    options: Pick<RunOptions,'signal'|'recoverMissingConversation'|'project'|'persona'>,
     use: (binding: DesktopBinding, knownIds: Set<string>, recovered: boolean) => Promise<T>): Promise<T> {
     const lock = `${base.endpoint}/${base.targetId}`;
     if (this.active.has(lock)) throw new Error('该桌面窗口已有桥接任务运行。');
@@ -828,8 +828,40 @@ export class DesktopBridge {
     try {
       options.signal?.throwIfAborted();
       connection = await this.connect(base, true);
-      const { session, target } = connection;
       this.ensureIdle(connection.dom);
+      if(options.persona){
+        const rule=await ensurePersonaRule(options.persona,this.personaRulesDirectory);
+        const cache=await connection.session.evaluate<{timeOrigin:number;href:string}|null>(personaCatalogRefreshExpression(connection.dom.conversationKey,rule.modifiedAt),connection.contextId);
+        if(cache){
+          const catalogDeadline=Date.now()+5000;
+          while(!await connection.session.evaluate<boolean>(personaCatalogExpression(rule),connection.contextId,true)){
+            options.signal?.throwIfAborted();
+            if(Date.now()>=catalogDeadline)throw Error('Antigravity 尚未识别人设规则，未发送。请检查原生规则目录。');
+            await delay(150,undefined,{signal:options.signal});
+          }
+          options.signal?.throwIfAborted();
+          // This expression rechecks the empty composer and triggers reload in
+          // the same renderer task, so a foreign draft is never discarded.
+          await connection.session.evaluate(personaCatalogRefreshExpression(connection.dom.conversationKey,rule.modifiedAt,true),connection.contextId);
+          this.release(connection.session);connection=undefined;
+          const reloadDeadline=Date.now()+15000;
+          while(Date.now()<reloadDeadline){
+            options.signal?.throwIfAborted();
+            try{connection=await this.connect(base,true);}catch{options.signal?.throwIfAborted();}
+            if(connection){
+              const fresh=await connection.session.evaluate<{timeOrigin:number;href:string}>('({timeOrigin:performance.timeOrigin,href:location.href})',connection.contextId);
+              if(fresh.timeOrigin>cache.timeOrigin){
+                if(fresh.href!==cache.href)throw Error('刷新人设目录时桌面地址已变化，未发送。');
+                this.ensureIdle(connection.dom);break;
+              }
+              this.release(connection.session);connection=undefined;
+            }
+            await delay(150,undefined,{signal:options.signal});
+          }
+          if(!connection)throw Error('人设目录刷新后桌面未就绪，未发送；不会重复刷新。');
+        }
+      }
+      const { session, target } = connection;
       const destination = saved ? saved.conversationKey.replace(/^id:/, '') : 'new';
       const project = saved?.project ?? options.project;
       if (saved && (!saved.conversationKey.startsWith('id:') || !/^[a-f0-9-]{36}$/i.test(destination)))

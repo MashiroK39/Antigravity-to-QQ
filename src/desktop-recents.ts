@@ -1,4 +1,5 @@
 import type { DesktopProject } from './types.js';
+import {readNativeCsrf} from './desktop-native-auth.js';
 
 export type NativeConversation = { conversationKey: string; conversationTitle: string; project?: DesktopProject; updatedAt: number };
 
@@ -33,7 +34,7 @@ export function parseNativeConversations(updates: unknown, projects: DesktopProj
 export async function nativeSummarySnapshot(): Promise<Record<string,any>> {
   if (!document.body.classList.contains('theme-standalone') || !document.querySelector('.agy-shell') ||
       location.protocol !== 'https:' || location.hostname !== '127.0.0.1') throw new Error('当前桌面不支持原生对话列表读取。');
-  const csrf = (window as Window & {__APP_CONFIG__?: {csrfToken?: string}}).__APP_CONFIG__?.csrfToken;
+  const csrf = readNativeCsrf();
   if (!csrf) throw new Error('未取得桌面对话列表的本机读取凭据。');
   const abort = new AbortController(), timer = setTimeout(() => abort.abort(),5000);
   try {
@@ -69,5 +70,5 @@ export async function nativeSummarySnapshot(): Promise<Record<string,any>> {
 }
 
 export function recentConversationsExpression(projects: DesktopProject[]): string {
-  return `(async()=>{const __name=value=>value;return (${parseNativeConversations.toString()})(await (${nativeSummarySnapshot.toString()})(),${JSON.stringify(projects)});})()`;
+  return `(async()=>{const __name=value=>value;const readNativeCsrf=${readNativeCsrf.toString()};return (${parseNativeConversations.toString()})(await (${nativeSummarySnapshot.toString()})(),${JSON.stringify(projects)});})()`;
 }

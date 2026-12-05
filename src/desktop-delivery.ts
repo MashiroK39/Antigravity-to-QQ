@@ -1,6 +1,7 @@
+import {readNativeCsrf} from './desktop-native-auth.js';
 /** Read only the effective queue preference. Credentials and other settings stay in the page. */
 async function readDeliveryPreference():Promise<{kind:'keyboard';altKey:boolean}>{
-  const csrf=(window as Window & {__APP_CONFIG__?:{csrfToken?:string}}).__APP_CONFIG__?.csrfToken;
+  const csrf=readNativeCsrf();
   if(!csrf)throw new Error('未取得桌面消息发送设置的本机读取凭据。');
   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),4000);
   try{
@@ -43,7 +44,7 @@ async function readDeliveryPreference():Promise<{kind:'keyboard';altKey:boolean}
 
 /** The explicit native shortcut changes only this message, never the global preference. */
 export function immediateDeliveryExpression():string{
-  return `(async()=>{const __name=value=>value;
+  return `(async()=>{const __name=value=>value;const readNativeCsrf=${readNativeCsrf.toString()};
     if(!document.body.classList.contains('theme-standalone')||!document.querySelector('.agy-shell'))return {kind:'ordinary'};
     if(location.protocol!=='https:'||location.hostname!=='127.0.0.1')throw new Error('桌面消息发送设置来源不受支持。');
     return (${readDeliveryPreference.toString()})();})()`;

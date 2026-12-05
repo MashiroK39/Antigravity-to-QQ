@@ -1,8 +1,9 @@
 import {inspectDesktopDom} from './desktop-dom.js';
+import {readNativeCsrf} from './desktop-native-auth.js';
 export type RecoveryState={targetId:string;targetTitle:string;conversationKey:string;conversationTitle:string;draft:string;rules:string[];attachments:Array<{key:string;name:string;ready:boolean}>;untrackedAttachments:boolean;busy:boolean;waiting:boolean;nativeIdle:boolean;error?:string};
 export function recoveryExpression(){return `(async()=>{const __name=value=>value;const s=(${inspectDesktopDom.toString()})(true);if(!s.supported)throw Error(s.reason||'无法核对桌面现场');let nativeIdle=false;
   if(s.conversationKey.startsWith('id:')){
-    const csrf=window.__APP_CONFIG__?.csrfToken;if(!csrf)throw Error('无法核对原生执行状态');
+    const csrf=(${readNativeCsrf.toString()})();if(!csrf)throw Error('无法核对原生执行状态');
     const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),4500);
     try{
       const request=async(method,body)=>{const r=await fetch('/exa.language_server_pb.LanguageServerService/'+method,{method:'POST',credentials:'same-origin',signal:abort.signal,headers:{'Content-Type':'application/json','Connect-Protocol-Version':'1','x-codeium-csrf-token':csrf},body:JSON.stringify(body)});if(!r.ok)throw Error('原生执行状态暂不可读');return r.json();};
